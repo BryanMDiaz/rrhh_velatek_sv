@@ -11,7 +11,6 @@ access_hr_employee_document_type_user,hr.employee.document.type.user,model_hr_em
 access_hr_employee_document_type_hr,hr.employee.document.type.hr,model_hr_employee_document_type,hr.group_hr_user,1,1,1,1
 access_hr_employee_document_type_manager,hr.employee.document.type.manager,model_hr_employee_document_type,hr.group_hr_manager,1,1,1,1
 access_hr_contract_template_hr,hr.contract.template.hr,model_hr_contract_template,hr.group_hr_user,1,1,1,1
-access_hr_contract_template_manager,hr.contract.template.manager,model_hr_contract_template,hr_contract.group_hr_contract_manager,1,1,1,1
 access_hr_contract_generated_document_user,hr.contract.generated.document.user,model_hr_contract_generated_document,hr.group_hr_user,1,0,0,0
 access_hr_contract_generated_document_hr,hr.contract.generated.document.hr,model_hr_contract_generated_document,hr.group_hr_user,1,1,1,1
 access_hr_contract_generated_document_manager,hr.contract.generated.document.manager,model_hr_contract_generated_document,hr.group_hr_manager,1,1,1,1
@@ -67,7 +66,6 @@ access_hr_sv_minimum_wage_user,hr.sv.minimum.wage.user,model_hr_sv_minimum_wage,
 access_hr_sv_minimum_wage_manager,hr.sv.minimum.wage.manager,model_hr_sv_minimum_wage,hr.group_hr_manager,1,1,1,0
 access_hr_contract_terms_user,hr.contract.terms.user,model_hr_contract_terms,hr.group_hr_user,1,0,0,0
 access_hr_contract_terms_manager,hr.contract.terms.manager,model_hr_contract_terms,hr.group_hr_manager,1,1,1,1
-access_hr_contract_payroll_operation_read,hr.contract.payroll.operation.read,hr_contract.model_hr_contract,hr.group_hr_user,1,0,0,0
 access_hr_payroll_filing_wizard_manager,hr.payroll.filing.wizard.manager,model_hr_payroll_filing_wizard,hr.group_hr_manager,1,1,1,1
 access_hr_payroll_payment_fiscal_wizard_manager,hr.payroll.payment.fiscal.wizard.manager,model_hr_payroll_payment_fiscal_wizard,hr.group_hr_manager,1,1,1,1
 access_hr_sv_benefit_manager,hr_sv_benefit.manager,model_hr_sv_benefit,hr.group_hr_manager,1,1,1,1

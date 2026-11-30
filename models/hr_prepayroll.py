@@ -1,9 +1,13 @@
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
 from odoo.tools import format_amount, format_date
+from .hr_contract_terms import check_payroll_period
 from .operational_security import (
     USER, RESPONSIBLE, MANAGER, require_group, check_create, check_write, check_edit, check_workflow_write,
 )
+
+from ..compatibility import ODOO_19, CONTRACT_MODEL, CONTRACT_START, CONTRACT_END
+
 
 class HrPrepayroll(models.Model):
     _name = 'hr.prepayroll'
@@ -127,11 +131,13 @@ class HrPrepayroll(models.Model):
         check_edit(self - cancelled)
         return super().unlink()
 
-    @api.constrains('date_start', 'date_end')
+    @api.constrains('date_start', 'date_end', 'payment_frequency')
     def _check_dates(self):
         for prepayroll in self:
-            if prepayroll.date_start and prepayroll.date_end and prepayroll.date_end < prepayroll.date_start:
-                raise ValidationError("La fecha de fin no puede ser anterior a la de inicio.")
+            if prepayroll.date_start and prepayroll.date_end:
+                if prepayroll.date_end < prepayroll.date_start:
+                    raise ValidationError(_('La fecha de fin no puede ser anterior a la de inicio.'))
+                check_payroll_period(prepayroll.date_start, prepayroll.date_end, prepayroll.payment_frequency)
 
     @api.constrains('date_start', 'date_end', 'company_id', 'payment_frequency', 'state', 'is_test')
     def _check_overlap(self):
@@ -157,15 +163,16 @@ class HrPrepayroll(models.Model):
     def action_load_employees(self):
         require_group(self, USER)
         self.ensure_one()
+        self._check_dates()
         if self.state not in ('draft', 'loaded'):
             raise ValidationError("Solo se pueden cargar empleados en estado Borrador o Cargados.")
         
         # Obtener contratos activos en el periodo
         domain = [
-            '|', ('state', '=', 'open'), '&', ('state', '=', 'close'), ('date_end', '!=', False),
+            '|', ('state', '=', 'open'), '&', ('state', '=', 'close'), (CONTRACT_END, '!=', False),
             ('company_id', '=', self.company_id.id),
-            '|', ('date_start', '<=', self.date_end), ('date_start', '=', False),
-            '|', ('date_end', '>=', self.date_start), ('date_end', '=', False),
+            '|', (CONTRACT_START, '<=', self.date_end), (CONTRACT_START, '=', False),
+            '|', (CONTRACT_END, '>=', self.date_start), (CONTRACT_END, '=', False),
         ]
         
         if self.prepayroll_type == 'professional_services':
@@ -176,7 +183,7 @@ class HrPrepayroll(models.Model):
         if self.payment_frequency:
             domain.append(('velatek_payment_frequency', '=', self.payment_frequency))
             
-        contracts = self.env['hr.contract'].search(domain)
+        contracts = self.env[CONTRACT_MODEL].search(domain)
         
         existing_keys = {
             (line.employee_id.id, line.contract_id.id)
@@ -192,8 +199,8 @@ class HrPrepayroll(models.Model):
             existing_keys.add(key)
             
             # Calculate days to pay
-            start_date = max(contract.date_start, self.date_start) if contract.date_start else self.date_start
-            end_date = min(contract.date_end, self.date_end) if contract.date_end else self.date_end
+            start_date = max(contract[CONTRACT_START], self.date_start) if contract[CONTRACT_START] else self.date_start
+            end_date = min(contract[CONTRACT_END], self.date_end) if contract[CONTRACT_END] else self.date_end
             
             if start_date <= end_date:
                 days_to_pay = (end_date - start_date).days + 1
@@ -255,6 +262,7 @@ class HrPrepayroll(models.Model):
     def action_update_data(self):
         require_group(self, USER)
         self.ensure_one()
+        self._check_dates()
         if self.state not in ('loaded', 'draft'):
             raise ValidationError("No se pueden actualizar datos en este estado.")
 
@@ -424,7 +432,8 @@ class HrPrepayroll(models.Model):
                             inc.date_from, inc.date_to, inc.day_count_mode, inc.contract_id, inc.employee_id,
                         )
                         ratio = overlap_days / scheduled_days if scheduled_days else 0.0
-                    alloc_days = inc.quantity_days * ratio
+                    # A reviewed incapacity is allocated by exact calendar dates.
+                    alloc_days = overlap_days if inc.incident_type == 'sick_leave' else inc.quantity_days * ratio
 
                     alloc_hours = inc.quantity_hours * ratio
                     alloc_amount = inc.amount * ratio
@@ -530,6 +539,7 @@ class HrPrepayroll(models.Model):
     def action_validate(self):
         require_group(self, RESPONSIBLE)
         self.ensure_one()
+        self._check_dates()
 
         if self.state in ('draft', 'loaded'):
             self.action_update_data()
@@ -584,10 +594,10 @@ class HrPrepayroll(models.Model):
 
             # 5. contrato intersecta el período
             if self.date_start and self.date_end:
-                if contract.date_start and contract.date_start > self.date_end:
-                    errors.append(f"{emp_name}: contrato fuera de período (inicia {contract.date_start}, período fin {self.date_end}).")
-                if contract.date_end and contract.date_end < self.date_start:
-                    errors.append(f"{emp_name}: contrato fuera de período (finaliza {contract.date_end}, período inicio {self.date_start}).")
+                if contract[CONTRACT_START] and contract[CONTRACT_START] > self.date_end:
+                    errors.append(f"{emp_name}: contrato fuera de período (inicia {contract[CONTRACT_START]}, período fin {self.date_end}).")
+                if contract[CONTRACT_END] and contract[CONTRACT_END] < self.date_start:
+                    errors.append(f"{emp_name}: contrato fuera de período (finaliza {contract[CONTRACT_END]}, período inicio {self.date_start}).")
 
             # 6. frecuencia contractual compatible
             if contract.velatek_payment_frequency and self.payment_frequency:
@@ -664,6 +674,7 @@ class HrPrepayroll(models.Model):
     def action_close(self):
         require_group(self, MANAGER)
         self.ensure_one()
+        self._check_dates()
         if self.state != 'validated':
             raise ValidationError("Debe validar la preplanilla antes de cerrarla.")
 
@@ -788,6 +799,8 @@ class HrPrepayroll(models.Model):
         if self.state != 'closed':
             raise ValidationError(_("Solo se puede generar una planilla a partir de una preplanilla cerrada."))
 
+        self._check_dates()
+
         existing = self.env['hr.payroll'].search([
             ('prepayroll_id', '=', self.id),
             ('payroll_type', '=', 'regular'),
@@ -851,7 +864,7 @@ class HrPrepayrollLine(models.Model):
 
     prepayroll_id = fields.Many2one('hr.prepayroll', string='Preplanilla', ondelete='cascade', required=True)
     employee_id = fields.Many2one('hr.employee', string='Empleado', required=True, check_company=True)
-    contract_id = fields.Many2one('hr.contract', string='Contrato', required=True, check_company=True)
+    contract_id = fields.Many2one(CONTRACT_MODEL, string='Contrato', required=True, check_company=True)
     department_id = fields.Many2one('hr.department', string='Departamento')
     department_name = fields.Char(related='department_id.name')
     job_id = fields.Many2one('hr.job', string='Puesto')
@@ -1105,6 +1118,12 @@ class HrPrepayrollLine(models.Model):
             line.preliminary_balance = earnings - deductions
             line.gross_total = line.preliminary_balance
 
-    _sql_constraints = [
-        ('unique_prepayroll_employee_contract', 'unique(prepayroll_id, employee_id, contract_id)', 'El empleado ya tiene una línea con el mismo contrato en esta preplanilla.')
-    ]
+    if ODOO_19:
+        _unique_prepayroll_employee_contract = models.Constraint(
+            'unique(prepayroll_id, employee_id, contract_id)',
+            'El empleado ya tiene una línea con el mismo contrato en esta preplanilla.',
+        )
+    else:
+        _sql_constraints = [
+            ('unique_prepayroll_employee_contract', 'unique(prepayroll_id, employee_id, contract_id)', 'El empleado ya tiene una línea con el mismo contrato en esta preplanilla.')
+        ]

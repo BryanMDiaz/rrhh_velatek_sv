@@ -1,4 +1,3 @@
-from calendar import monthrange
 from datetime import date, timedelta
 
 from dateutil.relativedelta import relativedelta
@@ -6,7 +5,10 @@ from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.tools import float_compare, float_is_zero
 
+from .hr_contract_terms import check_payroll_period
 from .operational_security import MANAGER, require_group
+
+from ..compatibility import ODOO_19, CONTRACT_MODEL, CONTRACT_START, CONTRACT_END
 
 
 EXIT_REASONS = [
@@ -39,7 +41,7 @@ class HrSvVacationCycle(models.Model):
     _description = 'Saldo de vacaciones por año de servicio'
     _order = 'cycle_start desc'
 
-    contract_id = fields.Many2one('hr.contract', required=True, ondelete='restrict')
+    contract_id = fields.Many2one(CONTRACT_MODEL, required=True, ondelete='restrict')
     company_id = fields.Many2one(related='contract_id.company_id', store=True)
     cycle_start = fields.Date(string='Inicio del año de servicio', required=True)
     cycle_end = fields.Date(string='Fin del año de servicio', compute='_compute_balance', store=True)
@@ -51,9 +53,15 @@ class HrSvVacationCycle(models.Model):
     balance_days = fields.Float(string='Saldo devengado', compute='_compute_balance', store=True)
     evidence = fields.Char(string='Referencia de respaldo', required=True)
 
-    _sql_constraints = [
-        ('contract_cycle_unique', 'unique(contract_id, cycle_start)', 'El año de servicio ya está registrado.'),
-    ]
+    if ODOO_19:
+        _contract_cycle_unique = models.Constraint(
+            'unique(contract_id, cycle_start)',
+            'El año de servicio ya está registrado.',
+        )
+    else:
+        _sql_constraints = [
+            ('contract_cycle_unique', 'unique(contract_id, cycle_start)', 'El año de servicio ya está registrado.'),
+        ]
 
     @api.depends('cycle_start', 'worked_days', 'taken_days', 'settled_days', 'payment_allocation_ids.days')
     def _compute_balance(self):
@@ -73,7 +81,7 @@ class HrSvVacationCycle(models.Model):
             raise ValidationError(_('Los saldos y los pagos aplicados se calculan automáticamente.'))
         defaults = self.default_get(['contract_id'])
         contract_ids = {vals.get('contract_id', defaults.get('contract_id')) for vals in vals_list} - {None, False}
-        contracts = self.env['hr.contract'].browse(contract_ids).exists()
+        contracts = self.env[CONTRACT_MODEL].browse(contract_ids).exists()
         contracts.check_access('read')
         contracts.employee_id._serialize_benefit_payments()
         return super().create(vals_list)
@@ -84,7 +92,7 @@ class HrSvVacationCycle(models.Model):
             raise ValidationError(_('Los saldos y los pagos aplicados se calculan automáticamente.'))
         employees = self.contract_id.employee_id
         if vals.get('contract_id'):
-            contract = self.env['hr.contract'].browse(vals['contract_id'])
+            contract = self.env[CONTRACT_MODEL].browse(vals['contract_id'])
             contract.check_access('read')
             employees |= contract.employee_id
         employees._serialize_benefit_payments()
@@ -100,7 +108,7 @@ class HrSvVacationCycle(models.Model):
     @api.constrains('cycle_start', 'cycle_end', 'contract_id', 'worked_days', 'taken_days', 'settled_days', 'evidence')
     def _check_cycle(self):
         for row in self:
-            start = row.contract_id.date_start
+            start = row.contract_id[CONTRACT_START]
             if (not start or row.cycle_start < start or min(row.worked_days, row.taken_days, row.settled_days) < 0
                     or row.worked_days > (row.cycle_end - row.cycle_start).days + 1
                     or float_compare(row.taken_days + row.settled_days + row.confirmed_days,
@@ -120,7 +128,7 @@ class HrSvBenefit(models.Model):
     _description = 'Cálculo de prestaciones de El Salvador'
     _order = 'benefit_date desc, id desc'
 
-    contract_id = fields.Many2one('hr.contract', string='Contrato', required=True, ondelete='restrict')
+    contract_id = fields.Many2one(CONTRACT_MODEL, string='Contrato', required=True, ondelete='restrict')
     employee_id = fields.Many2one(related='contract_id.employee_id', store=True)
     company_id = fields.Many2one(related='contract_id.company_id', store=True)
     currency_id = fields.Many2one(related='company_id.currency_id')
@@ -186,11 +194,25 @@ class HrSvBenefit(models.Model):
     payroll_id = fields.Many2one('hr.payroll', string='Planilla generada', readonly=True, ondelete='restrict', copy=False)
     q25_key = fields.Char(compute='_compute_q25_key', store=True)
 
-    _sql_constraints = [
-        ('unique_confirmed_event', 'unique(confirmed_event_key)', 'Ya hay un pago confirmado para este período o salida.'),
-        ('unique_payment_reference', 'unique(confirmed_reference_key)', 'Esta referencia ya fue aplicada a esta prestación de la persona.'),
-        ('unique_q25_benefit', 'unique(q25_key)', 'Ya existe una ficha de Quincena 25 para esta persona, compañía y año.'),
-    ]
+    if ODOO_19:
+        _unique_confirmed_event = models.Constraint(
+            'unique(confirmed_event_key)',
+            'Ya hay un pago confirmado para este período o salida.',
+        )
+        _unique_payment_reference = models.Constraint(
+            'unique(confirmed_reference_key)',
+            'Esta referencia ya fue aplicada a esta prestación de la persona.',
+        )
+        _unique_q25_benefit = models.Constraint(
+            'unique(q25_key)',
+            'Ya existe una ficha de Quincena 25 para esta persona, compañía y año.',
+        )
+    else:
+        _sql_constraints = [
+            ('unique_confirmed_event', 'unique(confirmed_event_key)', 'Ya hay un pago confirmado para este período o salida.'),
+            ('unique_payment_reference', 'unique(confirmed_reference_key)', 'Esta referencia ya fue aplicada a esta prestación de la persona.'),
+            ('unique_q25_benefit', 'unique(q25_key)', 'Ya existe una ficha de Quincena 25 para esta persona, compañía y año.'),
+        ]
 
     RESULT_FIELDS = {
         'calculated', 'years', 'days_remaining', 'last_payable_days', 'wage_snapshot', 'last_salary_amount',
@@ -291,27 +313,16 @@ class HrSvBenefit(models.Model):
     @api.constrains('kind', 'contract_id', 'first_payroll_day', 'last_payroll_day')
     def _check_last_payroll_period(self):
         for item in self.filtered(lambda row: row.kind == 'settlement' and row.first_payroll_day and row.last_payroll_day):
-            first, last = item.first_payroll_day, item.last_payroll_day
             frequency = item.contract_id.velatek_payment_frequency
-            if frequency in ('weekly', 'fourteen_days'):
-                period_days = 7 if frequency == 'weekly' else 14
-                if last != first + timedelta(days=period_days - 1):
-                    raise ValidationError(_('El último período de pago debe abarcar exactamente %s días.', period_days))
-            elif frequency in ('biweekly', 'monthly'):
-                month_end = first.replace(day=monthrange(first.year, first.month)[1])
-                if frequency == 'monthly':
-                    if first.day != 1 or last != month_end:
-                        raise ValidationError(_('Indique el mes completo, del día 1 al último día del mes.'))
-                elif (first.day, last) not in ((1, first.replace(day=15)), (16, month_end)):
-                    raise ValidationError(_('Indique la quincena completa del 1 al 15 o del 16 al último día del mismo mes.'))
-            else:
+            if frequency not in ('weekly', 'fourteen_days', 'biweekly', 'monthly'):
                 raise ValidationError(_('Configure la frecuencia del último período de pago.'))
+            check_payroll_period(item.first_payroll_day, item.last_payroll_day, frequency)
 
     def _vacation_cycles(self):
         self.ensure_one()
         return self.env['hr.sv.vacation.cycle'].search([
             ('company_id', '=', self.company_id.id), ('contract_id.employee_id', '=', self.employee_id.id),
-            ('cycle_start', '>=', self.service_start or self.contract_id.date_start),
+            ('cycle_start', '>=', self.service_start or self.contract_id[CONTRACT_START]),
             ('cycle_end', '<=', self.benefit_date),
         ], order='cycle_start, id')
 
@@ -370,23 +381,23 @@ class HrSvBenefit(models.Model):
             if (contract.state not in ('open', 'close') or contract.contract_type_id == professional or item.currency_id != self.env.ref('base.USD')
                     or not item.eligibility_confirmed or not (item.evidence or '').strip()):
                 raise ValidationError(_('Confirme y documente los requisitos del contrato laboral en dólares.'))
-            start = item.service_start or contract.date_start
-            if not start or not contract.date_start or start > end or start > contract.date_start:
+            start = item.service_start or contract[CONTRACT_START]
+            if not start or not contract[CONTRACT_START] or start > end or start > contract[CONTRACT_START]:
                 raise ValidationError(_('Indique el inicio verificable del servicio continuo.'))
             if any(value < 0 for value in (item.salary_already_paid, item.agreed_payment,
                                           item.verified_daily_base, item.verified_ordinary_monthly, item.bonus_already_paid, item.q25_already_paid)):
                 raise ValidationError(_('Los importes verificados no pueden ser negativos.'))
-            if item.kind != 'q25' and contract.date_end and end > contract.date_end and item.kind != 'bonus':
+            if item.kind != 'q25' and contract[CONTRACT_END] and end > contract[CONTRACT_END] and item.kind != 'bonus':
                 raise ValidationError(_('La fecha de referencia es posterior al fin del contrato.'))
 
             bonus_cutoff = item._bonus_cutoff(end.year)
             seniority_date = bonus_cutoff if item.kind == 'bonus' else end
             if seniority_date < start or (item.kind == 'bonus' and (
                     not item._bonus_payment_start(end.year) <= end <= date(end.year, 12, 20)
-                    or contract.date_start > end or (contract.date_end and contract.date_end < end))):
+                    or contract[CONTRACT_START] > end or (contract[CONTRACT_END] and contract[CONTRACT_END] < end))):
                 raise ValidationError(_('Use la ventana de pago legal del aguinaldo ordinario. Registre las salidas en su propia ficha.'))
             years, rest, year_length = item._service_years(start, seniority_date)
-            wage = contract._velatek_terms_on(min(end, contract.date_end or end))[0]
+            wage = contract._velatek_terms_on(min(end, contract[CONTRACT_END] or end))[0]
             daily = item.verified_daily_base or wage / 30
             if item.kind != 'q25' and (daily <= 0 or (contract.velatek_remuneration_mode != 'fixed' and not item.verified_daily_base)):
                 raise ValidationError(_('Registre la base diaria verificada de la prestación.'))
@@ -404,10 +415,10 @@ class HrSvBenefit(models.Model):
                 bonus, bonus_cycle_end = item._bonus_for_date(start, seniority_date, daily, False)
             elif item.kind == 'settlement':
                 first, last = item.first_payroll_day, item.last_payroll_day
-                if not (item.exit_reason and first and last and contract.date_end == end and first <= end <= last):
+                if not (item.exit_reason and first and last and contract[CONTRACT_END] == end and first <= end <= last):
                     raise ValidationError(_('Registre la causa, el fin del contrato y las fechas del último período de pago.'))
                 item._check_last_payroll_period()
-                paid_days = (end - max(first, contract.date_start)).days + 1
+                paid_days = (end - max(first, contract[CONTRACT_START])).days + 1
                 _base, salary = contract._velatek_wage_for_period(first, last, contract.velatek_payment_frequency)
                 if item.salary_already_paid > salary:
                     raise ValidationError(_('El salario ya liquidado supera el salario base del período.'))
@@ -431,9 +442,9 @@ class HrSvBenefit(models.Model):
                     q25, january_amount, january_paid = item._q25_settlement_due(end, start, nominal)
             else:
                 cutoff = date(end.year, 1, 14)
-                if end.year < 2027 or end.month != 1 or not 15 <= end.day <= 25 or contract.date_start > end:
+                if end.year < 2027 or end.month != 1 or not 15 <= end.day <= 25 or contract[CONTRACT_START] > end:
                     raise ValidationError(_('La Quincena 25 ordinaria se registra del 15 al 25 de enero, desde 2027.'))
-                if contract.date_end and contract.date_end < end:
+                if contract[CONTRACT_END] and contract[CONTRACT_END] < end:
                     raise ValidationError(_('Registre la Quincena 25 de salida en la ficha de liquidación.'))
                 nominal = wage if contract.velatek_remuneration_mode == 'fixed' else item.verified_ordinary_monthly
                 if not 0 < nominal <= 1500:
@@ -555,7 +566,17 @@ class HrSvVacationPaymentAllocation(models.Model):
     cycle_end = fields.Date(related='cycle_id.cycle_end', string='Fin del ciclo')
     days = fields.Float(string='Días aplicados', required=True)
 
-    _sql_constraints = [
-        ('unique_cycle_allocation', 'unique(benefit_id, cycle_id)', 'El ciclo ya fue aplicado a este pago.'),
-        ('positive_days', 'check(days > 0)', 'Los días aplicados deben ser positivos.'),
-    ]
+    if ODOO_19:
+        _unique_cycle_allocation = models.Constraint(
+            'unique(benefit_id, cycle_id)',
+            'El ciclo ya fue aplicado a este pago.',
+        )
+        _positive_days = models.Constraint(
+            'check(days > 0)',
+            'Los días aplicados deben ser positivos.',
+        )
+    else:
+        _sql_constraints = [
+            ('unique_cycle_allocation', 'unique(benefit_id, cycle_id)', 'El ciclo ya fue aplicado a este pago.'),
+            ('positive_days', 'check(days > 0)', 'Los días aplicados deben ser positivos.'),
+        ]

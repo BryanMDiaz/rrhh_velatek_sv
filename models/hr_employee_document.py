@@ -115,6 +115,7 @@ class HrEmployeeDocument(models.Model):
                 raise ValidationError(f"El tipo de documento '{doc.document_type_id.name}' requiere un Archivo adjunto.")
 
     def write(self, vals):
+        employees = self.employee_id
         if 'verified' in vals:
             if vals['verified']:
                 vals['verified_by_id'] = self.env.uid
@@ -122,7 +123,17 @@ class HrEmployeeDocument(models.Model):
             else:
                 vals['verified_by_id'] = False
                 vals['verified_date'] = False
-        return super().write(vals)
+        result = super().write(vals)
+        if vals.keys() & {'employee_id', 'document_type_id', 'attachment_file', 'attachment_id',
+                          'document_number', 'issue_date', 'expiration_date', 'active'}:
+            (employees | self.employee_id)._sync_employee_file_status()
+        return result
+
+    def unlink(self):
+        employees = self.employee_id
+        result = super().unlink()
+        employees._sync_employee_file_status()
+        return result
 
     @api.onchange('verified')
     def _onchange_verified(self):
@@ -139,5 +150,7 @@ class HrEmployeeDocument(models.Model):
             if vals.get('verified'):
                 vals['verified_by_id'] = self.env.uid
                 vals['verified_date'] = fields.Datetime.now()
-        return super().create(vals_list)
+        documents = super().create(vals_list)
+        documents.employee_id._sync_employee_file_status()
+        return documents
 

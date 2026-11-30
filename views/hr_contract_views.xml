@@ -25,6 +25,9 @@
                         <field name="velatek_production_unit" invisible="velatek_remuneration_mode == 'fixed'"/>
                         <field name="velatek_production_rate" invisible="velatek_remuneration_mode == 'fixed'"/>
                     </group>
+                    <group string="Seguimiento documental" invisible="not velatek_filing_notice">
+                        <field name="velatek_filing_notice" nolabel="1" class="text-warning"/>
+                    </group>
                     <group string="Detalles de Pago y Ubicación" name="velatek_payment_info">
                         <field name="velatek_payment_frequency"/>
                         <field name="velatek_work_schedule_type"/>

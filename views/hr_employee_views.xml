@@ -38,6 +38,7 @@
                             <field name="velatek_nit" placeholder="0000-000000-000-0" help="Número de Identificación Tributaria (Se autocompletará automáticamente si el DUI está Homologado)."/>
                             <field name="velatek_nup" help="Número Único Previsional (Número de afiliación a la AFP)."/>
                             <field name="velatek_isss" help="Número de afiliación al Seguro Social (ISSS)."/>
+                            <field name="sv_spu_document_type"/>
                             <field name="passport_id" help="Número de pasaporte en caso de viajes o ser extranjero."/>
                         </group>
 
@@ -78,7 +79,8 @@
                             <field name="velatek_employment_type" help="Categoría del contrato (Permanente, Temporal, etc.)."/>
                             <field name="work_location_id" help="Sucursal física u oficina donde el empleado ejerce sus labores."/>
                             <field name="velatek_analytic_account_id" help="Centro de costo contable al que pertenece el salario del empleado."/>
-                            <field name="velatek_employee_file_status" help="Se actualiza según los seis archivos de Documentos Migrados. La validación se realiza manualmente."/>
+                            <field name="velatek_employee_file_status" help="Se actualiza según los documentos aplicables y vigentes. La validación se realiza manualmente."/>
+                            <field name="velatek_file_missing" invisible="not velatek_file_missing"/>
                             <button name="action_validate_employee_file" string="Validar expediente" type="object"
                                     invisible="velatek_employee_file_status != 'complete'" class="btn-link"/>
                         </group>
@@ -110,9 +112,10 @@
                     <page name="beneficiarios" string="Beneficiarios" groups="hr.group_hr_user">
                         <field name="velatek_beneficiary_ids">
                             <list editable="bottom" string="Beneficiarios">
-                                <field name="name" help="Nombre completo del beneficiario."/>
+                                <field name="name" help="Nombres y apellidos completos."/>
                                 <field name="relationship" help="Parentesco con el empleado (ej. Hijo, Esposa)."/>
                                 <field name="birthdate" help="Fecha de nacimiento del beneficiario."/>
+                                <field name="is_economic_dependent"/>
                                 <field name="percentage" help="Porcentaje de beneficio asignado (La suma total de todos los beneficiarios no debe pasar de 100%)."/>
                             </list>
                         </field>

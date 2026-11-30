@@ -1,5 +1,7 @@
 from odoo import models, fields
 
+from ..compatibility import EMPLOYEE_CONTRACTS
+
 class HrEmployeeLoanTemplate(models.Model):
     _name = 'hr.employee.loan.template'
     _description = 'Plantilla de Préstamo'
@@ -27,10 +29,12 @@ class HrEmployeeLoanTemplate(models.Model):
         
         emp = loan.employee_id if loan else self.env['hr.employee'].search([
             ('company_id', '=', self.company_id.id),
-            ('contract_ids.state', '=', 'open')
+            (f'{EMPLOYEE_CONTRACTS}.state', '=', 'open')
         ], limit=1)
         
-        contract = loan.contract_id if loan else (emp.contract_id if emp else False)
+        contract = loan.contract_id
+        if not loan and emp:
+            contract = emp[EMPLOYEE_CONTRACTS].filtered(lambda row: row.state == 'open')[:1]
 
         wizard = self.env['hr.loan.template.preview.wizard'].create({
             'template_id': self.id,

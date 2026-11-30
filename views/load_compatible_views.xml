@@ -1,0 +1,3 @@
+<odoo>
+    <function model="ir.model.data" name="_velatek_load_compatible_views"/>
+</odoo>

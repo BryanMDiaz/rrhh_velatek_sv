@@ -1,6 +1,9 @@
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
 
+from ..compatibility import ODOO_19, CONTRACT_MODEL
+
+
 class HrPrepayrollIncidentAllocation(models.Model):
     _name = 'hr.prepayroll.incident.allocation'
     _check_company_auto = True
@@ -25,7 +28,7 @@ class HrPrepayrollIncidentAllocation(models.Model):
         store=True, readonly=True, index=True,
     )
     contract_id = fields.Many2one(
-        'hr.contract', string='Contrato', related='incident_id.contract_id',
+        CONTRACT_MODEL, string='Contrato', related='incident_id.contract_id',
         store=True, readonly=True, index=True,
     )
 
@@ -67,8 +70,14 @@ class HrPrepayrollIncidentAllocation(models.Model):
         self._check_editable()
         return super().unlink()
 
-    _sql_constraints = [
-        ('unique_prepayroll_incident_alloc_range',
-         'unique(prepayroll_id, incident_id, date_from, date_to)',
-         'Ya existe una asignación para esta incidencia y período de intersección en la preplanilla.')
-    ]
+    if ODOO_19:
+        _unique_prepayroll_incident_alloc_range = models.Constraint(
+            'unique(prepayroll_id, incident_id, date_from, date_to)',
+            'Ya existe una asignación para esta incidencia y período de intersección en la preplanilla.',
+        )
+    else:
+        _sql_constraints = [
+            ('unique_prepayroll_incident_alloc_range',
+             'unique(prepayroll_id, incident_id, date_from, date_to)',
+             'Ya existe una asignación para esta incidencia y período de intersección en la preplanilla.')
+        ]

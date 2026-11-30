@@ -82,7 +82,7 @@ Documento de identidad: {{ employee.dui }} · Lugar de expedición: {{ employee.
     <record id="contract_template_sv_intern" model="hr.contract.template">
         <field name="name">CONVENIO DE PRÁCTICAS PROFESIONALES — EL SALVADOR</field>
         <field name="version" eval="5" />
-        <field name="contract_type_id" ref="hr.contract_type_part_time" />
+        <field name="contract_type_id" eval="ref('hr.contract_type_intern', False) or ref('hr.contract_type_part_time')" />
         <field name="company_id" eval="False" />
         <field name="is_default" eval="True" />
         <field name="description">Establece las condiciones de una práctica profesional supervisada, sus objetivos, seguimiento, cobertura y cierre.</field>
@@ -223,7 +223,7 @@ Domicilio: {{ employee.private_address }}.</p>
     <record id="contract_template_sv_statutory" model="hr.contract.template">
         <field name="name">DOCUMENTO DE VINCULACIÓN ESTATUTARIA — EL SALVADOR</field>
         <field name="version" eval="5" />
-        <field name="contract_type_id" ref="hr.contract_type_statutaire" />
+        <field name="contract_type_id" eval="ref('hr.contract_type_statutory', False) or ref('hr.contract_type_statutaire')" />
         <field name="company_id" eval="False" />
         <field name="is_default" eval="True" />
         <field name="description">Documenta una vinculación regida por el acto de designación y la normativa aplicable, con referencia a la autoridad, el cargo y las condiciones registradas.</field>
@@ -235,7 +235,7 @@ Domicilio: {{ employee.private_address }}.</p>
 </div>
 <p style="margin: 0 0 6px; orphans: 2; widows: 2;"><strong>Lugar y fecha</strong> &nbsp; {{ completar.ciudad de firma }}, El Salvador · {{ signature_date }}</p>
 <h3 style="font-family: inherit; font-size: 10.5pt; font-weight: 700; color: #161616; margin: 9px 0 3px; page-break-after: avoid;">1. Identificación.</h3>
-<p style="margin: 0 0 6px; orphans: 2; widows: 2;">Entidad: {{ company.name }}. Persona designada: {{ employee.name }}, DUI {{ employee.dui }}. Cargo: {{ job.name }}. Dependencia: {{ department.name }}.</p>
+<p style="margin: 0 0 6px; orphans: 2; widows: 2;">Entidad: {{ company.name }}. Persona designada: {{ employee.name }}, documento de identidad {{ employee.dui }}. Cargo: {{ job.name }}. Dependencia: {{ department.name }}.</p>
 <h3 style="font-family: inherit; font-size: 10.5pt; font-weight: 700; color: #161616; margin: 9px 0 3px; page-break-after: avoid;">2. Acto habilitante.</h3>
 <p style="margin: 0 0 6px; orphans: 2; widows: 2;">Autoridad emisora, referencia y fecha del acto de nombramiento o vinculación, y norma aplicable: {{ completar.norma, autoridad y acto habilitante }}.</p>
 <h3 style="font-family: inherit; font-size: 10.5pt; font-weight: 700; color: #161616; margin: 9px 0 3px; page-break-after: avoid;">3. Condiciones.</h3>
@@ -264,7 +264,7 @@ Domicilio: {{ employee.private_address }}.</p>
 <p style="margin: 0 0 6px; orphans: 2; widows: 2;"><strong>Lugar y fecha</strong> &nbsp; {{ completar.ciudad de firma }}, El Salvador · {{ signature_date }}</p>
 <h3 style="font-family: inherit; font-size: 10.5pt; font-weight: 700; color: #161616; margin: 9px 0 3px; page-break-after: avoid;">Comparecencia</h3>
 <p style="margin: 0 0 6px; orphans: 2; widows: 2;"><strong>La contratante.</strong> {{ company.name }}, NIT {{ company.vat }}, con domicilio en {{ company.address }}, representada por {{ legal_representative.name }}, documento de identidad {{ legal_representative.dui }} y calidad y acreditación {{ completar.calidad y documento de representación }}.</p>
-<p style="margin: 0 0 6px; orphans: 2; widows: 2;"><strong>La persona prestadora.</strong> {{ employee.name }}, DUI {{ employee.dui }}, NIT {{ employee.nit }}, con domicilio en {{ employee.private_address }}.</p>
+<p style="margin: 0 0 6px; orphans: 2; widows: 2;"><strong>La persona prestadora.</strong> {{ employee.name }}, documento de identidad {{ employee.dui }}, NIT {{ employee.nit }}, con domicilio en {{ employee.private_address }}.</p>
 <h3 style="font-family: inherit; font-size: 10.5pt; font-weight: 700; color: #161616; margin: 9px 0 3px; page-break-after: avoid;">1. Objeto y entregables</h3>
 <p style="margin: 0 0 6px; orphans: 2; widows: 2;">La persona prestadora se obliga a ejecutar los servicios de {{ completar.servicios contratados }}. Alcance y entregables: {{ completar.entregables }}. Las partes podrán detallar el alcance en un anexo firmado.</p>
 <h3 style="font-family: inherit; font-size: 10.5pt; font-weight: 700; color: #161616; margin: 9px 0 3px; page-break-after: avoid;">2. Vigencia y ejecución</h3>

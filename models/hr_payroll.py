@@ -6,6 +6,9 @@ from .operational_security import (
     USER, RESPONSIBLE, MANAGER, check_edit, check_create, check_write, require_group, check_workflow_write,
 )
 import calendar
+from datetime import date
+
+from ..compatibility import ODOO_19, CONTRACT_MODEL, CONTRACT_START, CONTRACT_END
 
 
 INCIDENT_EARNINGS_TYPES = {
@@ -26,6 +29,10 @@ class HrPayroll(models.Model):
     )
     date_start = fields.Date(string='Fecha Inicio', required=True)
     date_end = fields.Date(string='Fecha Fin', required=True)
+    aguinaldo_payment_date = fields.Date(
+        string='Fecha prevista de pago del aguinaldo', copy=False,
+        help='Si queda vacía, se toma el fin del período. Verifique esta fecha antes de cerrar la planilla.',
+    )
     payment_frequency = fields.Selection([
         ('monthly', 'Mensual'),
         ('biweekly', 'Quincenal'),
@@ -204,6 +211,30 @@ class HrPayroll(models.Model):
             else:
                 record.warning_message = False
 
+    @api.depends(
+        'is_test', 'payroll_type', 'line_ids.employee_id.velatek_payment_method',
+        'line_ids.employee_id.velatek_isss', 'line_ids.employee_id.velatek_afp_id',
+        'line_ids.employee_id.velatek_nup',
+    )
+    def _compute_sv_employee_data_notice(self):
+        for payroll in self:
+            payroll.sv_employee_data_notice = False
+            if payroll.is_test or payroll.payroll_type != 'regular':
+                continue
+            employees = payroll.line_ids.employee_id
+            pending = employees.filtered(lambda employee: not employee.velatek_isss
+                                         or not employee.velatek_afp_id or not employee.velatek_nup
+                                         or not employee.velatek_payment_method)
+            if pending:
+                payroll.sv_employee_data_notice = self.env._(
+                    'Revise afiliación ISSS, régimen previsional (AFP y NUP cuando apliquen) y forma de pago de: %s.',
+                    ', '.join(pending.mapped('display_name')),
+                )
+
+    sv_employee_data_notice = fields.Text(
+        compute='_compute_sv_employee_data_notice', groups='hr.group_hr_user',
+    )
+
     @api.depends('prepayroll_id', 'line_ids.source_type')
     def _compute_data_source(self):
         for record in self:
@@ -284,6 +315,7 @@ class HrPayroll(models.Model):
                 'La planilla ordinaria oficial requiere una preplanilla ordinaria oficial cerrada '
                 'de la misma compañía, frecuencia y fechas exactas.'
             ))
+        prep._check_dates()
         source_lines = self.line_ids.mapped('prepayroll_line_id')
         if (not prep.line_ids or set(source_lines.ids) != set(prep.line_ids.ids)
                 or len(self.line_ids) != len(prep.line_ids)
@@ -372,10 +404,10 @@ class HrPayroll(models.Model):
             return self.action_load_from_prepayroll()
 
         domain = [
-            '|', ('state', '=', 'open'), '&', ('state', '=', 'close'), ('date_end', '!=', False),
+            '|', ('state', '=', 'open'), '&', ('state', '=', 'close'), (CONTRACT_END, '!=', False),
             ('company_id', '=', self.company_id.id),
-            '|', ('date_start', '<=', self.date_end), ('date_start', '=', False),
-            '|', ('date_end', '>=', self.date_start), ('date_end', '=', False),
+            '|', (CONTRACT_START, '<=', self.date_end), (CONTRACT_START, '=', False),
+            '|', (CONTRACT_END, '>=', self.date_start), (CONTRACT_END, '=', False),
         ]
 
         if self.payroll_type == 'professional_services':
@@ -385,7 +417,7 @@ class HrPayroll(models.Model):
         if self.payment_frequency:
             domain = ['&'] + domain + ['|', ('velatek_payment_frequency', '=', self.payment_frequency), ('velatek_payment_frequency', '=', False)]
 
-        contracts = self.env['hr.contract'].search(domain)
+        contracts = self.env[CONTRACT_MODEL].search(domain)
         existing_contracts = self.line_ids.mapped('contract_id')
         new_contracts = contracts - existing_contracts
 
@@ -408,8 +440,8 @@ class HrPayroll(models.Model):
 
         lines_to_create = []
         for idx, contract in enumerate(new_contracts, len(existing_contracts) + 1):
-            start_date = max(contract.date_start, self.date_start) if contract.date_start else self.date_start
-            end_date = min(contract.date_end, self.date_end) if contract.date_end else self.date_end
+            start_date = max(contract[CONTRACT_START], self.date_start) if contract[CONTRACT_START] else self.date_start
+            end_date = min(contract[CONTRACT_END], self.date_end) if contract[CONTRACT_END] else self.date_end
             if end_date >= start_date:
                 days_to_pay = (end_date - start_date).days + 1
             else:
@@ -472,7 +504,9 @@ class HrPayroll(models.Model):
                 raise ValidationError(_("Solo se pueden calcular planillas en estado Borrador o Calculada."))
             if record.prepayroll_id and (not record.line_ids or any(line.source_type != 'prepayroll' for line in record.line_ids)):
                 record.action_load_from_prepayroll()
-            for line in record.line_ids.filtered(lambda line: record.payroll_type != 'q25' and line.source_type == 'manual' and line.contract_id.velatek_terms_ids):
+            for line in record.line_ids.filtered(lambda line: record.payroll_type != 'q25' and line.source_type == 'manual' and (
+                        line.contract_id.velatek_terms_ids or len(line.contract_id._velatek_native_versions()) > 1
+                    )):
                 base_wage, period_wage = line.contract_id._velatek_wage_for_period(
                     record.date_start, record.date_end, record.payment_frequency,
                 )
@@ -498,7 +532,7 @@ class HrPayroll(models.Model):
                 case = by_employee[line.employee_id.id]
                 if (case.kind != 'q25' or case.company_id != payroll.company_id
                         or case.contract_id != line.contract_id
-                        or (case.contract_id.date_end and case.contract_id.date_end < case.benefit_date)
+                        or (case.contract_id[CONTRACT_END] and case.contract_id[CONTRACT_END] < case.benefit_date)
                         or case.benefit_date != payroll.date_start
                         or case.benefit_date != payroll.date_end
                         or payroll.currency_id.compare_amounts(case.q25_amount, line.bonus_amount)
@@ -512,6 +546,50 @@ class HrPayroll(models.Model):
                             'sick_ordinary_amount', 'sick_employer_amount',
                         ))):
                     raise ValidationError(_('Cada persona de Quincena 25 debe recibir íntegro el importe de su ficha.'))
+
+    def _aguinaldo_exemption_limit(self, payment_date):
+        self.ensure_one()
+        if (self.payroll_type == 'bonus' and payment_date and self.currency_id == self.env.ref('base.USD')
+                and date(2026, 10, 1) <= payment_date <= date(2026, 12, 20)):
+            return 1500.0
+        return 0.0
+
+    def _check_aguinaldo_actual_payment(self, payment_date):
+        self.ensure_one()
+        if self.payroll_type != 'bonus':
+            return
+        limit = self._aguinaldo_exemption_limit(payment_date)
+        if any(
+                self.currency_id.compare_amounts(line.aguinaldo_exempt_amount, min(limit, max(0, line.bonus_amount)))
+                or (line.aguinaldo_exempt_amount and
+                    self.currency_id.compare_amounts(line.isr_taxable_base + line.aguinaldo_exempt_amount, line.total_earned) > 0)
+                for line in self.line_ids):
+            raise ValidationError(_('La fecha real cambia la exención del aguinaldo o la planilla se cerró con el cálculo anterior. Coordine la corrección con Contabilidad antes de registrarla.'))
+
+    @api.constrains('state', 'line_ids')
+    def _check_ready_to_finalize(self):
+        for payroll in self.filtered(lambda record: record.state in ('validated', 'closed')):
+            if not payroll.line_ids:
+                raise ValidationError(_('Agregue al menos una línea antes de validar o cerrar la planilla.'))
+            payroll.line_ids._check_contract_employee()
+            payroll._check_nonnegative_payable()
+            if payroll.payroll_type == 'bonus':
+                if len(payroll.line_ids.employee_id) != len(payroll.line_ids):
+                    raise ValidationError(_('Registre una sola línea de aguinaldo por empleado en la planilla.'))
+                if payroll.line_ids.filtered('aguinaldo_isr_review_needed'):
+                    raise ValidationError(_('Verifique el ISR del excedente junto con el salario del mes e indique el respaldo en la línea.'))
+
+    def _check_nonnegative_payable(self):
+        for payroll in self:
+            invalid = payroll.line_ids.filtered(lambda line: any(
+                payroll.currency_id.compare_amounts(amount, 0) < 0
+                for amount in (line.net_before_advance, line.payment_amount, line.total_to_settle)
+            ))
+            if invalid:
+                raise ValidationError(_(
+                    'Hay líneas con neto o importe a liquidar negativo. Revise descuentos, anticipos y pagos por fuera de: %s.',
+                    ', '.join(invalid.employee_id.mapped('display_name')),
+                ))
 
     @api.constrains('state')
     def _check_minimum_wage_on_validation(self):
@@ -594,7 +672,7 @@ class HrPayrollLine(models.Model):
 
     payroll_id = fields.Many2one('hr.payroll', string='Planilla', ondelete='cascade', required=True)
     employee_id = fields.Many2one('hr.employee', string='Empleado', required=True, check_company=True)
-    contract_id = fields.Many2one('hr.contract', string='Contrato', required=True, check_company=True)
+    contract_id = fields.Many2one(CONTRACT_MODEL, string='Contrato', required=True, check_company=True)
     department_id = fields.Many2one('hr.department', string='Departamento', related='employee_id.department_id', store=True, readonly=False)
     job_id = fields.Many2one('hr.job', string='Puesto')
     payroll_type = fields.Selection(related='payroll_id.payroll_type', string='Tipo de planilla', store=True)
@@ -662,6 +740,26 @@ class HrPayrollLine(models.Model):
     weekly_rest_work_amount = fields.Monetary(string='Descanso Trab. $')
 
     bonus_amount = fields.Monetary(string='Bonos')
+    aguinaldo_exempt_amount = fields.Monetary(string='Aguinaldo exento de ISR', compute='_compute_aguinaldo_breakdown')
+    aguinaldo_taxable_amount = fields.Monetary(string='Aguinaldo gravado', compute='_compute_aguinaldo_breakdown')
+    aguinaldo_isr_review_needed = fields.Boolean(string='ISR de aguinaldo por revisar', compute='_compute_aguinaldo_breakdown')
+    aguinaldo_isr_reference = fields.Char(string='Respaldo de revisión del ISR de aguinaldo')
+    aguinaldo_isr_verified_amount = fields.Monetary(string='ISR de aguinaldo verificado')
+
+    isr_recalc_reference = fields.Char(string='Respaldo del recálculo de ISR', copy=False)
+    isr_recalc_withholding = fields.Monetary(string='Retención de ISR según recálculo', copy=False)
+
+    @api.constrains('isr_recalc_reference', 'isr_recalc_withholding', 'payroll_id')
+    def _check_isr_recalc_withholding(self):
+        for line in self:
+            if line.isr_recalc_reference or line.isr_recalc_withholding:
+                payroll = line.payroll_id
+                if (not (line.isr_recalc_reference or '').strip() or line.isr_recalc_withholding < 0
+                        or payroll.is_test or payroll.payroll_type != 'regular'
+                        or not payroll.date_end or payroll.date_end.month not in (6, 12)
+                        or payroll.date_end.year < 2025):
+                    raise ValidationError(_('El recálculo requiere respaldo y una planilla ordinaria oficial de junio o diciembre.'))
+
     commission_amount = fields.Monetary(string='Comisiones')
     viaticos_amount = fields.Monetary(string='Viáticos')
     other_income = fields.Monetary(string='Otros Ingresos')
@@ -760,6 +858,11 @@ class HrPayrollLine(models.Model):
             else:
                 line.daily_salary = 0.0
 
+    @api.constrains('employee_id', 'contract_id')
+    def _check_contract_employee(self):
+        if any(line.contract_id.employee_id != line.employee_id for line in self):
+            raise ValidationError(_('El contrato debe pertenecer al empleado indicado en la línea de planilla.'))
+
     def _check_payroll_editable(self, payrolls=None):
         payrolls = payrolls if payrolls is not None else self.mapped('payroll_id')
         if payrolls.filtered(lambda payroll: payroll.state in ('validated', 'closed')):
@@ -768,12 +871,16 @@ class HrPayrollLine(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         require_group(self, USER)
+        if any({'isr_recalc_reference', 'isr_recalc_withholding'} & vals.keys() for vals in vals_list):
+            require_group(self, MANAGER)
         payroll_ids = {vals.get('payroll_id') or self.env.context.get('default_payroll_id') for vals in vals_list}
         self._check_payroll_editable(self.env['hr.payroll'].browse([pid for pid in payroll_ids if pid]))
         return super().create(vals_list)
 
     def write(self, vals):
         require_group(self, USER)
+        if {'isr_recalc_reference', 'isr_recalc_withholding'} & vals.keys():
+            require_group(self, MANAGER)
         self._check_payroll_editable()
         if vals.get('payroll_id'):
             self._check_payroll_editable(self.env['hr.payroll'].browse(vals['payroll_id']))
@@ -793,13 +900,32 @@ class HrPayrollLine(models.Model):
         tax_amount, _ = isr_table.calculate_isr(taxable_base)
         return tax_amount
 
+    @api.depends('bonus_amount', 'payroll_id.payroll_type', 'payroll_id.date_end',
+                 'payroll_id.aguinaldo_payment_date', 'payroll_id.currency_id', 'isr_taxable_base',
+                 'income_tax_amount', 'aguinaldo_isr_reference', 'aguinaldo_isr_verified_amount')
+    def _compute_aguinaldo_breakdown(self):
+        for line in self:
+            payroll = line.payroll_id
+            bonus = max(0, line.bonus_amount) if payroll.payroll_type == 'bonus' else 0
+            payment_date = payroll.aguinaldo_payment_date or payroll.date_end
+            exempt = min(bonus, payroll._aguinaldo_exemption_limit(payment_date)) if payroll else 0
+            line.aguinaldo_exempt_amount = exempt
+            line.aguinaldo_taxable_amount = bonus - exempt
+            line.aguinaldo_isr_review_needed = bool(
+                exempt and line.isr_taxable_base > 0 and not line.income_tax_amount
+                and not ((line.aguinaldo_isr_reference or '').strip()
+                         and 0 <= line.aguinaldo_isr_verified_amount <= line.isr_taxable_base)
+            )
+
     @api.depends(
         'remuneration_mode', 'period_wage', 'production_amount', 'viaticos_amount',
         'overtime_amount', 'night_overtime_amount', 'night_work_amount', 'holiday_work_amount', 'holiday_amount',
         'vacation_amount', 'weekly_rest_work_amount', 'bonus_amount', 'commission_amount',
         'other_income', 'other_withholdings_amount', 'absence_amount', 'deduction_amount',
         'loan_deduction_amount', 'salary_advance_amount', 'sick_ordinary_amount', 'sick_employer_amount',
-        'outside_payment_amount', 'payroll_id.date_start', 'payroll_id.date_end',
+        'outside_payment_amount', 'aguinaldo_isr_reference', 'aguinaldo_isr_verified_amount',
+        'isr_recalc_reference', 'isr_recalc_withholding',
+        'payroll_id.aguinaldo_payment_date', 'payroll_id.date_start', 'payroll_id.date_end',
         'payroll_id.company_id', 'payroll_id.payment_frequency', 'payroll_id.payroll_type', 'contract_id', 'prepayroll_line_id',
     )
     def _compute_preliminary_totals(self):
@@ -904,6 +1030,13 @@ class HrPayrollLine(models.Model):
             line.afp_taxable_base = line.currency_id.round(native_base + afp_incident_base) if line.currency_id else (native_base + afp_incident_base)
             line.isr_taxable_base = line.currency_id.round(native_base + isr_incident_base) if line.currency_id else (native_base + isr_incident_base)
 
+            payroll = line.payroll_id
+            aguinaldo_date = payroll.aguinaldo_payment_date or payroll.date_end
+            bonus = max(0, line.bonus_amount) if payroll.payroll_type == 'bonus' else 0
+            exempt = min(bonus, payroll._aguinaldo_exemption_limit(aguinaldo_date)) if payroll else 0
+            if exempt:
+                line.isr_taxable_base = max(0, line.isr_taxable_base - exempt)
+
             q25 = line.payroll_id.payroll_type == 'q25'
             if q25:
                 line.isss_taxable_base = line.afp_taxable_base = line.isr_taxable_base = 0.0
@@ -956,9 +1089,18 @@ class HrPayrollLine(models.Model):
                 line.isr_rate_snapshot = rate
                 line.isr_fixed_fee_snapshot = 0.0
                 line.isr_excess_over_snapshot = 0.0
+            elif exempt and not taxable_base_isr:
+                line.isr_table_id = line.isr_bracket_id = False
+                line.income_tax_amount = line.isr_rate_snapshot = 0
+                line.isr_fixed_fee_snapshot = line.isr_excess_over_snapshot = 0
             else:
-                isr_table = self.env['hr.sv.isr.table'].get_active_table(ref_date, company, freq)
+                isr_date = aguinaldo_date if exempt else ref_date
+                isr_table = self.env['hr.sv.isr.table'].get_active_table(isr_date, company, 'monthly' if exempt else freq)
                 isr_calc, isr_bracket = isr_table.calculate_isr(taxable_base_isr)
+                if exempt and not isr_calc:
+                    if ((line.aguinaldo_isr_reference or '').strip()
+                            and 0 <= line.aguinaldo_isr_verified_amount <= taxable_base_isr):
+                        isr_calc = line.aguinaldo_isr_verified_amount
                 line.isr_table_id = isr_table
                 line.isr_bracket_id = isr_bracket
                 line.income_tax_amount = isr_calc
@@ -970,6 +1112,10 @@ class HrPayrollLine(models.Model):
                     line.isr_rate_snapshot = 0.0
                     line.isr_fixed_fee_snapshot = 0.0
                     line.isr_excess_over_snapshot = 0.0
+
+            if (line.isr_recalc_reference and payroll.payroll_type == 'regular'
+                    and not payroll.is_test and payroll.date_end and payroll.date_end.month in (6, 12)):
+                line.income_tax_amount = line.currency_id.round(line.isr_recalc_withholding)
 
             deductions = (
                 (line.isss_employee_amount or 0.0) +
@@ -989,6 +1135,12 @@ class HrPayrollLine(models.Model):
             line.payment_amount = payment - line.salary_advance_amount
             line.total_to_settle = payment - line.salary_advance_amount + outside
 
-    _sql_constraints = [
-        ('unique_payroll_employee_contract', 'unique(payroll_id, employee_id, contract_id)', 'El empleado ya tiene una línea con el mismo contrato en esta planilla.')
-    ]
+    if ODOO_19:
+        _unique_payroll_employee_contract = models.Constraint(
+            'unique(payroll_id, employee_id, contract_id)',
+            'El empleado ya tiene una línea con el mismo contrato en esta planilla.',
+        )
+    else:
+        _sql_constraints = [
+            ('unique_payroll_employee_contract', 'unique(payroll_id, employee_id, contract_id)', 'El empleado ya tiene una línea con el mismo contrato en esta planilla.')
+        ]

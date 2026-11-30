@@ -3,13 +3,17 @@ from datetime import timedelta
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 
+from ..compatibility import CONTRACT_END, CONTRACT_MODEL
+
+
 class HrContractGeneratedDocument(models.Model):
     _name = 'hr.contract.generated.document'
+    _inherit = ['mail.activity.mixin']
     _description = 'Documento de Contrato Generado'
     _order = 'generated_date desc, id desc'
 
     name = fields.Char(string='Nombre', required=True)
-    contract_id = fields.Many2one('hr.contract', string='Contrato', required=True, ondelete='cascade')
+    contract_id = fields.Many2one(CONTRACT_MODEL, string='Contrato', required=True, ondelete='cascade')
     contract_company_id = fields.Many2one(related='contract_id.company_id')
     employee_id = fields.Many2one('hr.employee', string='Empleado', related='contract_id.employee_id', store=True)
     template_id = fields.Many2one('hr.contract.template', string='Plantilla Utilizada')
@@ -45,6 +49,7 @@ class HrContractGeneratedDocument(models.Model):
         ('waiting_signature', 'Pendiente de firma'),
         ('pending', 'Pendiente de presentar'),
         ('submitted', 'Presentado, pendiente de acuse'),
+        ('observed', 'Observado por el MTPS'),
         ('acknowledged', 'Acuse registrado'),
     ], string='Estado MTPS', compute='_compute_mtps_status', store=True)
     mtps_due_date = fields.Date(string='Fecha de seguimiento', compute='_compute_mtps_status', store=True)
@@ -55,6 +60,39 @@ class HrContractGeneratedDocument(models.Model):
     mtps_ack_file = fields.Binary(string='Acuse del MTPS', attachment=True, copy=False)
     mtps_ack_filename = fields.Char(string='Nombre del archivo de acuse', copy=False)
 
+    mtps_observation_date = fields.Date(string='Fecha de observación', copy=False)
+    mtps_observations = fields.Text(string='Observaciones del MTPS', copy=False)
+    mtps_correction_date = fields.Date(string='Fecha de subsanación', copy=False)
+    mtps_is_overdue = fields.Boolean(string='Presentación vencida', compute='_compute_mtps_overdue')
+
+    @api.depends('mtps_due_date', 'mtps_submitted_date')
+    def _compute_mtps_overdue(self):
+        today = fields.Date.context_today(self)
+        for doc in self:
+            doc.mtps_is_overdue = bool(doc.mtps_due_date and
+                                       (doc.mtps_submitted_date or today) > doc.mtps_due_date)
+
+    def action_schedule_mtps_followup(self):
+        self.ensure_one()
+        self.check_access('write')
+        if self.mtps_status in ('not_required', 'acknowledged'):
+            raise ValidationError(_('El documento no tiene seguimiento pendiente.'))
+        responsible = self.mtps_responsible_id
+        if not responsible or not responsible.active or not responsible.has_group('hr.group_hr_user'):
+            raise ValidationError(_('Seleccione un responsable activo de RRHH para programar el seguimiento.'))
+        if self.contract_company_id not in responsible.company_ids:
+            raise ValidationError(_('El responsable debe tener acceso a la compañía del contrato.'))
+        summary = _('Seguimiento de firma y presentación al MTPS')
+        activity_type = self.env.ref('mail.mail_activity_data_todo')
+        if not self.activity_ids.filtered(lambda activity: (
+            activity.activity_type_id == activity_type and activity.user_id == responsible
+            and activity.summary == summary
+        )):
+            self.activity_schedule(
+                'mail.mail_activity_data_todo', user_id=responsible.id, summary=summary,
+                date_deadline=self.mtps_due_date if self.mtps_status == 'pending' else fields.Date.context_today(self),
+            )
+
     def _mtps_filing_required(self):
         self.ensure_one()
         professional = self.env.ref('rrhh_velatek_sv.contract_type_professional_services', raise_if_not_found=False)
@@ -63,6 +101,7 @@ class HrContractGeneratedDocument(models.Model):
     @api.depends(
         'state', 'signature_date', 'contract_id.contract_type_id',
         'mtps_submitted_date', 'mtps_ack_date', 'mtps_ack_file',
+        'mtps_observation_date', 'mtps_correction_date',
     )
     def _compute_mtps_status(self):
         for doc in self:
@@ -75,6 +114,8 @@ class HrContractGeneratedDocument(models.Model):
                 doc.mtps_due_date = doc.signature_date + timedelta(days=8)
                 if doc.mtps_ack_date and doc.mtps_ack_file:
                     doc.mtps_status = 'acknowledged'
+                elif doc.mtps_observation_date and not doc.mtps_correction_date:
+                    doc.mtps_status = 'observed'
                 elif doc.mtps_submitted_date:
                     doc.mtps_status = 'submitted'
                 else:
@@ -83,10 +124,14 @@ class HrContractGeneratedDocument(models.Model):
     @api.constrains(
         'state', 'signature_date', 'mtps_submitted_date', 'mtps_responsible_id',
         'mtps_reference', 'mtps_ack_date', 'mtps_ack_file', 'contract_id',
+        'mtps_observation_date', 'mtps_observations', 'mtps_correction_date', 'signed_attachment_ids',
     )
     def _check_mtps_filing(self):
         for doc in self:
-            if not (doc.mtps_submitted_date or doc.mtps_ack_date or doc.mtps_ack_file):
+            if doc.state == 'signed' and not doc.signed_attachment_ids:
+                raise ValidationError(_('Adjunte el contrato firmado.'))
+            if not (doc.mtps_submitted_date or doc.mtps_ack_date or doc.mtps_ack_file
+                    or doc.mtps_observation_date or doc.mtps_observations or doc.mtps_correction_date):
                 continue
             if not (doc.state == 'signed' and doc.signature_date and doc._mtps_filing_required()):
                 raise ValidationError(_('La presentación al MTPS requiere un contrato laboral firmado y su fecha de firma.'))
@@ -97,11 +142,50 @@ class HrContractGeneratedDocument(models.Model):
                 raise ValidationError(_('El responsable debe tener acceso a la compañía del contrato.'))
             if doc.mtps_submitted_date < doc.signature_date or doc.mtps_submitted_date > fields.Date.context_today(doc):
                 raise ValidationError(_('La fecha de presentación debe estar entre la firma y el día de hoy.'))
+            today = fields.Date.context_today(doc)
+            if doc.mtps_observation_date or doc.mtps_observations or doc.mtps_correction_date:
+                if (not doc.mtps_observation_date or not (doc.mtps_observations or '').strip()
+                        or not doc.mtps_submitted_date <= doc.mtps_observation_date <= today):
+                    raise ValidationError(_('Registre las observaciones y su fecha, entre la presentación y el día de hoy.'))
+                if doc.mtps_correction_date and not doc.mtps_observation_date <= doc.mtps_correction_date <= today:
+                    raise ValidationError(_('La subsanación debe ocurrir entre la observación y el día de hoy.'))
+                if doc.mtps_ack_date and (not doc.mtps_correction_date or doc.mtps_ack_date < doc.mtps_correction_date):
+                    raise ValidationError(_('Registre la subsanación antes del acuse.'))
             if doc.mtps_ack_date or doc.mtps_ack_file:
                 if not doc.mtps_ack_date or not doc.mtps_ack_file:
                     raise ValidationError(_('Registre la fecha del acuse y suba el archivo correspondiente.'))
                 if doc.mtps_ack_date < doc.mtps_submitted_date or doc.mtps_ack_date > fields.Date.context_today(doc):
                     raise ValidationError(_('La fecha del acuse debe estar entre la presentación y el día de hoy.'))
+
+    def _employee_document_contract_metadata(self):
+        self.ensure_one()
+        end = self.contract_id[CONTRACT_END]
+        return {
+            'document_number': self.contract_id.name,
+            'issue_date': self.signature_date,
+            'expiration_date': end if not self.signature_date or not end or end >= self.signature_date else False,
+        }
+
+    @api.model
+    def _backfill_signed_employee_documents(self):
+        documents = self.env['hr.employee.document'].with_context(active_test=False)
+        for signed in self.search([('state', '=', 'signed'), ('signed_attachment_ids', '!=', False)]):
+            rows = documents.search([
+                ('employee_id', '=', signed.employee_id.id),
+                ('attachment_id', 'in', signed.signed_attachment_ids.ids),
+                ('document_type_id.name', '=', 'Contrato Firmado'),
+                ('name', '=', f'Contrato Firmado - {signed.contract_id.name}'),
+            ])
+            metadata = signed._employee_document_contract_metadata()
+            for row in rows:
+                values = {field: value for field, value in metadata.items() if value and not row[field]}
+                issue = row.issue_date or values.get('issue_date')
+                expiry = row.expiration_date or values.get('expiration_date')
+                if issue and expiry and expiry < issue:
+                    values.pop('issue_date', None)
+                    values.pop('expiration_date', None)
+                if values:
+                    row.write(values)
 
     def action_mark_signed(self):
         for doc in self:
@@ -109,14 +193,15 @@ class HrContractGeneratedDocument(models.Model):
                 continue
             if doc.state == 'cancelled':
                 raise ValidationError(_('El documento está cancelado.'))
-            if doc._mtps_filing_required() and (not doc.signature_date or doc.signature_date > fields.Date.context_today(doc)):
+            if not doc.signature_date or doc.signature_date > fields.Date.context_today(doc):
                 raise ValidationError(_('Registre la fecha real de firma antes de marcar el documento como firmado.'))
             if not doc.signed_attachment_ids:
                 raise ValidationError(
                     "Debe subir el contrato firmado antes de marcarlo como firmado."
                 )
             doc.state = 'signed'
-            doc.contract_id.state = 'open'
+            if doc.mtps_document_type == 'original' and doc.contract_id.state == 'draft':
+                doc.contract_id.state = 'open'
             if doc.employee_id:
                 # Find the document type for contracts, or just create it without type if not strictly required
                 doc_type = self.env['hr.employee.document.type'].search([('name', '=', 'Contrato Firmado')], limit=1)
@@ -129,6 +214,8 @@ class HrContractGeneratedDocument(models.Model):
                         'document_type_id': doc_type.id,
                         'name': f"Contrato Firmado - {doc.contract_id.name}",
                         'attachment_id': attachment.id,
+                        **doc._employee_document_contract_metadata(),
+                        'verified': True,
                     })
                 
     def action_cancel(self):

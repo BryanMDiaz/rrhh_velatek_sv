@@ -3,14 +3,17 @@ from dateutil.relativedelta import relativedelta
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError, UserError
 
+from ..compatibility import CONTRACT_MODEL, EMPLOYEE_CONTRACTS
+
+
 class HrEmployeeLoan(models.Model):
     _name = 'hr.employee.loan'
     _description = 'Préstamo de Empleado'
     _inherit = ['mail.thread', 'mail.activity.mixin']
 
     name = fields.Char(string='Referencia', required=True, copy=False, readonly=True, default=lambda self: _('Nuevo'))
-    employee_id = fields.Many2one('hr.employee', string='Empleado', required=True, tracking=True, domain="[('contract_ids.state', '=', 'open')]")
-    contract_id = fields.Many2one('hr.contract', string='Contrato', required=True, domain="[('employee_id', '=', employee_id), ('state', '=', 'open')]", tracking=True)
+    employee_id = fields.Many2one('hr.employee', string='Empleado', required=True, tracking=True, domain=f"[('{EMPLOYEE_CONTRACTS}.state', '=', 'open')]")
+    contract_id = fields.Many2one(CONTRACT_MODEL, string='Contrato', required=True, domain="[('employee_id', '=', employee_id), ('state', '=', 'open')]", tracking=True)
     company_id = fields.Many2one('res.company', string='Compañía', required=True, default=lambda self: self.env.company)
     currency_id = fields.Many2one('res.currency', related='company_id.currency_id', readonly=True)
 
@@ -18,7 +21,7 @@ class HrEmployeeLoan(models.Model):
     def _onchange_employee_id(self):
         if self.employee_id:
             # Find running contract
-            contract = self.env['hr.contract'].search([
+            contract = self.env[CONTRACT_MODEL].search([
                 ('employee_id', '=', self.employee_id.id),
                 ('state', '=', 'open')
             ], limit=1)

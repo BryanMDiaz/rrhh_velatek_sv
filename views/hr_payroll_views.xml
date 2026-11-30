@@ -25,6 +25,10 @@
                             <i class="fa fa-warning me-1" title="Advertencia"/>
                             <field name="warning_message" readonly="1" class="d-inline"/>
                         </div>
+                        <div class="alert alert-warning mb-2" role="alert"
+                             groups="hr.group_hr_user" invisible="not sv_employee_data_notice">
+                            <field name="sv_employee_data_notice" readonly="1" class="d-inline"/>
+                        </div>
 
                         <div class="oe_button_box" name="button_box">
                             <button name="action_view_prepayroll" type="object" class="oe_stat_button" icon="fa-list-alt" invisible="not prepayroll_id">
@@ -59,6 +63,7 @@
                                     <i class="fa fa-long-arrow-right mx-2" aria-label="Arrow icon" title="Arrow"/>
                                     <field name="date_end" widget="daterange" options="{'related_start_date': 'date_start'}" readonly="state != 'draft'"/>
                                 </div>
+                                <field name="aguinaldo_payment_date" invisible="payroll_type != 'bonus'" readonly="state != 'draft'"/>
                                 <field name="data_source"/>
                                 <field name="currency_id" invisible="1"/>
                             </group>
@@ -92,6 +97,17 @@
                                         <field name="overtime_amount" string="Extra Diurna $" readonly="1"/>
                                         <field name="night_overtime_amount" string="Extra Nocturna $" readonly="1"/>
                                         <field name="night_work_amount" string="Nocturnidad $" readonly="1"/>
+                                        <field name="aguinaldo_exempt_amount" column_invisible="parent.payroll_type != 'bonus'" sum="Total exento"/>
+                                        <field name="aguinaldo_taxable_amount" column_invisible="parent.payroll_type != 'bonus'" sum="Total gravado"/>
+                                        <field name="aguinaldo_isr_review_needed" column_invisible="parent.payroll_type != 'bonus'"/>
+                                        <field name="aguinaldo_isr_reference" column_invisible="parent.payroll_type != 'bonus'" optional="hide" readonly="state != 'draft'"/>
+                                        <field name="aguinaldo_isr_verified_amount" column_invisible="parent.payroll_type != 'bonus'" optional="hide" readonly="state != 'draft'"/>
+                                        <field name="isr_recalc_reference" groups="hr.group_hr_manager" optional="hide"
+                                               column_invisible="parent.payroll_type != 'regular' or parent.is_test"
+                                               readonly="state in ('validated', 'closed')"/>
+                                        <field name="isr_recalc_withholding" groups="hr.group_hr_manager" optional="hide"
+                                               column_invisible="parent.payroll_type != 'regular' or parent.is_test"
+                                               readonly="state in ('validated', 'closed')"/>
                                         <field name="minimum_wage_reviewed" optional="hide"/>
                                         <field name="minimum_wage_review_amount" optional="hide"/>
                                         <field name="minimum_wage_review_full_days" optional="hide"/>

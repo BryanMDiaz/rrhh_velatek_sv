@@ -7,6 +7,9 @@ from .operational_security import (
     USER, RESPONSIBLE, MANAGER, require_group, check_create, check_write, check_edit,
 )
 
+from ..compatibility import CONTRACT_MODEL, CONTRACT_START, CONTRACT_END
+
+
 class HrEmployeeIncident(models.Model):
     _name = 'hr.employee.incident'
     _check_company_auto = True
@@ -19,7 +22,7 @@ class HrEmployeeIncident(models.Model):
     )
 
     employee_id = fields.Many2one('hr.employee', string='Empleado', required=True, check_company=True)
-    contract_id = fields.Many2one('hr.contract', string='Contrato', required=True, check_company=True)
+    contract_id = fields.Many2one(CONTRACT_MODEL, string='Contrato', required=True, check_company=True)
     
     date = fields.Date(string='Fecha', default=fields.Date.context_today, required=True)
     date_from = fields.Date(string='Fecha desde', copy=False)
@@ -146,9 +149,9 @@ class HrEmployeeIncident(models.Model):
 
     issuing_entity = fields.Char(string='Entidad emisora', copy=False)
     certificate_reference = fields.Char(string='No. de incapacidad / Referencia', copy=False)
-    attachment_id = fields.Many2one('ir.attachment', string='Comprobante de incapacidad', copy=False)
-    support_file = fields.Binary(string='Documento de respaldo', attachment=True, copy=False)
-    support_filename = fields.Char(string='Nombre del archivo de respaldo', copy=False)
+    attachment_id = fields.Many2one('ir.attachment', groups='hr.group_hr_user', string='Comprobante de incapacidad', copy=False)
+    support_file = fields.Binary(groups='hr.group_hr_user', string='Documento de respaldo', attachment=True, copy=False)
+    support_filename = fields.Char(groups='hr.group_hr_user', string='Nombre del archivo de respaldo', copy=False)
     reason_id = fields.Many2one(
         'hr.incident.reason', string='Motivo / Clasificación',
         check_company=True,
@@ -294,7 +297,7 @@ class HrEmployeeIncident(models.Model):
         contract_id = vals.get('contract_id', record.contract_id.id if record and record.contract_id else False)
         overtime_type = vals.get('overtime_type', record.overtime_type if record else False)
         quantity_hours = vals.get('quantity_hours', record.quantity_hours if record else 0.0)
-        contract = self.env['hr.contract'].browse(contract_id).exists()
+        contract = self.env[CONTRACT_MODEL].browse(contract_id).exists()
         if not contract or not overtime_type or not quantity_hours:
             return vals
 
@@ -351,7 +354,7 @@ class HrEmployeeIncident(models.Model):
 
         contract_id = vals.get('contract_id', record.contract_id.id if record and record.contract_id else False)
         quantity_hours = vals.get('quantity_hours', record.quantity_hours if record else 0.0)
-        contract = self.env['hr.contract'].browse(contract_id).exists()
+        contract = self.env[CONTRACT_MODEL].browse(contract_id).exists()
         if not contract or not quantity_hours:
             return vals
 
@@ -418,7 +421,7 @@ class HrEmployeeIncident(models.Model):
         contract_id = vals.get('contract_id', record.contract_id.id if record and record.contract_id else False)
         quantity_days = vals.get('quantity_days', record.quantity_days if record else 0.0)
         quantity_hours = vals.get('quantity_hours', record.quantity_hours if record else 0.0)
-        contract = self.env['hr.contract'].browse(contract_id).exists()
+        contract = self.env[CONTRACT_MODEL].browse(contract_id).exists()
         if not contract or (not quantity_days and not quantity_hours):
             return vals
 
@@ -472,7 +475,7 @@ class HrEmployeeIncident(models.Model):
         contract_id = vals.get('contract_id', record.contract_id.id if record and record.contract_id else False)
         quantity_days = vals.get('quantity_days', record.quantity_days if record else 0.0)
         quantity_hours = vals.get('quantity_hours', record.quantity_hours if record else 0.0)
-        contract = self.env['hr.contract'].browse(contract_id).exists()
+        contract = self.env[CONTRACT_MODEL].browse(contract_id).exists()
         if not contract or (not quantity_days and not quantity_hours):
             return vals
 
@@ -584,7 +587,7 @@ class HrEmployeeIncident(models.Model):
             day_count_mode = 'calendar'
 
         contract_id = vals.get('contract_id', record.contract_id.id if record and record.contract_id else False)
-        contract = self.env['hr.contract'].browse(contract_id).exists() if contract_id else False
+        contract = self.env[CONTRACT_MODEL].browse(contract_id).exists() if contract_id else False
         employee = record.employee_id if record else False
         quantity_hours = vals.get('quantity_hours', record.quantity_hours if record else 0.0)
 
@@ -1069,15 +1072,15 @@ class HrEmployeeIncident(models.Model):
                     )
                 if record.contract_id:
                     contract = record.contract_id
-                    if contract.date_start and record.date_to < contract.date_start:
+                    if contract[CONTRACT_START] and record.date_to < contract[CONTRACT_START]:
                         raise ValidationError(
                             "El rango de la ausencia (%s - %s) finaliza antes del inicio del contrato (%s)."
-                            % (record.date_from, record.date_to, contract.date_start)
+                            % (record.date_from, record.date_to, contract[CONTRACT_START])
                         )
-                    if contract.date_end and record.date_from > contract.date_end:
+                    if contract[CONTRACT_END] and record.date_from > contract[CONTRACT_END]:
                         raise ValidationError(
                             "El rango de la ausencia (%s - %s) inicia después del fin del contrato (%s)."
-                            % (record.date_from, record.date_to, contract.date_end)
+                            % (record.date_from, record.date_to, contract[CONTRACT_END])
                         )
 
     @api.constrains('date', 'contract_id')
@@ -1086,15 +1089,15 @@ class HrEmployeeIncident(models.Model):
         for record in self:
             if record.incident_type not in absence_types and record.date and record.contract_id:
                 contract = record.contract_id
-                if contract.date_start and record.date < contract.date_start:
+                if contract[CONTRACT_START] and record.date < contract[CONTRACT_START]:
                     raise ValidationError(
                         "La fecha de la incidencia (%s) es anterior al inicio del contrato (%s)."
-                        % (record.date, contract.date_start)
+                        % (record.date, contract[CONTRACT_START])
                     )
-                if contract.date_end and record.date > contract.date_end:
+                if contract[CONTRACT_END] and record.date > contract[CONTRACT_END]:
                     raise ValidationError(
                         "La fecha de la incidencia (%s) es posterior al fin del contrato (%s)."
-                        % (record.date, contract.date_end)
+                        % (record.date, contract[CONTRACT_END])
                     )
 
     # ─── Onchange helpers ─────────────────────────────────────────────────────
@@ -1109,10 +1112,10 @@ class HrEmployeeIncident(models.Model):
             ('employee_id', '=', self.employee_id.id),
             ('company_id', '=', (self.company_id or self.env.company).id),
             ('state', '=', 'open'),
-            ('date_start', '<=', ref_date),
-            '|', ('date_end', '=', False), ('date_end', '>=', ref_date),
+            (CONTRACT_START, '<=', ref_date),
+            '|', (CONTRACT_END, '=', False), (CONTRACT_END, '>=', ref_date),
         ]
-        contracts = self.env['hr.contract'].search(domain)
+        contracts = self.env[CONTRACT_MODEL].search(domain)
 
         if len(contracts) == 1:
             self.contract_id = contracts

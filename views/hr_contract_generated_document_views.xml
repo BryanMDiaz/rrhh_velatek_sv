@@ -8,6 +8,8 @@
                 <header>
                     <button name="action_mark_signed" type="object" string="Marcar como Firmado" class="oe_highlight" invisible="state in ('signed', 'cancelled')"/>
                     <button name="action_cancel" type="object" string="Cancelar" invisible="state in ('signed', 'cancelled')"/>
+                    <button name="action_schedule_mtps_followup" type="object" string="Asignar seguimiento a RRHH"
+                            invisible="mtps_status in ('not_required', 'acknowledged')"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
@@ -42,6 +44,7 @@
                                 <group>
                                     <field name="mtps_document_type"/>
                                     <field name="mtps_status"/>
+                                    <field name="mtps_is_overdue" invisible="not mtps_is_overdue"/>
                                     <field name="mtps_due_date" help="Recordatorio a ocho días calendario de la firma, conforme al plazo de referencia del artículo 18."/>
                                     <field name="mtps_responsible_id" domain="[('company_ids', 'in', [contract_company_id])]"/>
                                 </group>
@@ -52,6 +55,11 @@
                                     <field name="mtps_ack_filename" invisible="1"/>
                                     <field name="mtps_ack_file" filename="mtps_ack_filename" readonly="state != 'signed'"/>
                                 </group>
+                            </group>
+                            <group string="Observaciones y subsanación" invisible="not mtps_submitted_date">
+                                <field name="mtps_observation_date"/>
+                                <field name="mtps_observations"/>
+                                <field name="mtps_correction_date"/>
                             </group>
                         </page>
                         <page string="Notas" name="notes">
@@ -87,7 +95,7 @@
                 <field name="employee_id"/>
                 <field name="contract_id"/>
                 <field name="mtps_responsible_id"/>
-                <filter name="mtps_open" string="Pendientes de gestión" domain="[('mtps_status', 'in', ('pending', 'submitted')), ('state', '=', 'signed')]"/>
+                <filter name="mtps_open" string="Pendientes de gestión" domain="[('mtps_status', 'in', ('waiting_signature', 'pending', 'observed', 'submitted'))]"/>
                 <filter name="mtps_pending" string="Pendientes de presentar" domain="[('mtps_status', '=', 'pending')]"/>
                 <filter name="mtps_overdue" string="Plazo de presentación vencido" domain="[('mtps_status', '=', 'pending'), ('mtps_due_date', '&lt;', context_today().strftime('%Y-%m-%d'))]"/>
                 <filter name="mtps_missing_signature_date" string="Firmados sin fecha de firma" domain="[('mtps_status', '=', 'waiting_signature'), ('state', '=', 'signed')]"/>

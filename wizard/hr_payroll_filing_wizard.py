@@ -11,6 +11,8 @@ from odoo.exceptions import ValidationError
 
 from ..models.operational_security import MANAGER, require_group
 
+from ..compatibility import ODOO_19, CONTRACT_START, CONTRACT_END
+
 
 RECALCULATION_BRACKETS = {
     6: ((3300, 5371.44, 106.20, 0.10), (5371.44, 12228.60, 360, 0.20), (12228.60, None, 1731.42, 0.30)),
@@ -61,6 +63,7 @@ class HrPayrollPaymentFiscalWizard(models.TransientModel):
                 raise ValidationError(_('Indique la fecha fiscal de pago o acreditación.'))
             if payroll.fiscal_recognition_date and payroll.fiscal_recognition_date != self.fiscal_date:
                 raise ValidationError(_('La fecha fiscal ya está registrada. Revise la corrección con Contabilidad.'))
+            payroll._check_aguinaldo_actual_payment(self.payment_date if self.register_payment else self.fiscal_date)
             values['fiscal_recognition_date'] = self.fiscal_date
         if self.register_payment:
             values.update(self._register_payment_event(payroll, today))
@@ -77,6 +80,7 @@ class HrPayrollPaymentFiscalWizard(models.TransientModel):
             if line or not (self.rejection_reason or '').strip():
                 raise ValidationError(_('Documente el motivo. Una orden rechazada no se aplica como salida de banco.'))
         else:
+            payroll._check_nonnegative_payable()
             if payroll.payment_verified_by_id or self.payment_date < self.fiscal_date:
                 raise ValidationError(_('Revise la fecha fiscal y el saldo de esta planilla.'))
             if not line:
@@ -119,6 +123,10 @@ class HrPayrollFilingWizard(models.TransientModel):
         ('f910_csv', 'F910 — archivo anual de nómina'),
         ('recalc', 'Recálculo ISR junio o diciembre (control)'),
     ], required=True, default='spu', string='Salida')
+    spu_branch_ids = fields.Many2many(
+        'res.company', string='Sucursales del mismo patrono',
+        help='Incluya únicamente las sucursales habilitadas que declaran con el mismo NIT y número patronal.',
+    )
     period = fields.Date(required=True, default=fields.Date.context_today, string='Mes y año')
     employee_id = fields.Many2one('hr.employee', string='Empleado para recálculo individual')
     prior_employer_base = fields.Monetary(string='Base gravada de otro patrono')
@@ -159,14 +167,35 @@ class HrPayrollFilingWizard(models.TransientModel):
             raise ValidationError(_('%s: la identificación falta o tiene un formato inválido.', label))
         return stripped
 
+    def _spu_worker_document(self, employee):
+        document_type = employee.sv_spu_document_type or '01'
+        if document_type == '01':
+            return self._digits(employee.velatek_dui, (9,), _('DUI de %s', employee.display_name)), document_type
+        document = re.sub(r'[\s-]', '', employee.passport_id or '').upper()
+        if document_type != '02' or not re.fullmatch(r'[A-Z0-9]{1,20}', document):
+            raise ValidationError(_('Revise el número de pasaporte de %s para Planilla Única.', employee.display_name))
+        return document, document_type
+
     def _spu_rows(self, start, end):
-        payrolls = self._official_payrolls().filtered(lambda p: p.date_start <= end and p.date_end >= start
-            and p.payroll_type not in ('professional_services', 'q25'))
+        employer = self._digits(self.company_id.vat, (9, 14), 'NIT/DUI patronal')
+        employer_number = self._digits(self.company_id.sv_spu_employer_number, (9,), 'Número patronal ISSS')
+        branches = self.spu_branch_ids
+        if branches - self.env.companies or branches.filtered(
+            lambda branch: branch == self.company_id or self.company_id not in branch.parent_ids
+        ):
+            raise ValidationError(_('Seleccione únicamente sucursales habilitadas de la compañía indicada.'))
+        for branch in branches:
+            if (self._digits(branch.vat, (9, 14), branch.display_name) != employer
+                    or self._digits(branch.sv_spu_employer_number, (9,), branch.display_name) != employer_number):
+                raise ValidationError(_('%s tiene una identificación patronal distinta.', branch.display_name))
+        payrolls = self.env['hr.payroll'].search([
+            ('company_id', 'in', (self.company_id | branches).ids), ('state', '=', 'closed'),
+            ('is_test', '=', False), ('date_start', '<=', end), ('date_end', '>=', start),
+            ('payroll_type', 'not in', ('professional_services', 'q25')),
+        ])
         if not payrolls or any(p.payroll_type != 'regular' or p.payment_frequency not in ('monthly', 'biweekly')
                                or p.date_start < start or p.date_end > end for p in payrolls):
             raise ValidationError(_('El CSV automático cubre planillas ordinarias mensuales o quincenales del mismo mes.'))
-        employer = self._digits(self.company_id.vat, (9, 14), 'NIT/DUI patronal')
-        employer_number = self._digits(self.company_id.sv_spu_employer_number, (9,), 'Número patronal ISSS')
         rows = []
         all_lines = payrolls.line_ids
         allocations = self.env['hr.prepayroll.incident.allocation'].search([
@@ -177,16 +206,16 @@ class HrPayrollFilingWizard(models.TransientModel):
             lines = employee_lines.sorted(lambda l: l.payroll_id.date_start)
             contract = lines.contract_id
             periods = [line.payroll_id for line in lines]
-            if len(contract) != 1 or not contract.date_start:
+            if len(contract) != 1 or not contract[CONTRACT_START]:
                 raise ValidationError(_('%s tiene más de un contrato o falta su fecha de inicio. Revise el archivo SPU.', employee.display_name))
-            first = max(start, contract.date_start)
-            last = min(end, contract.date_end or end)
+            first = max(start, contract[CONTRACT_START])
+            last = min(end, contract[CONTRACT_END] or end)
             if (len(periods) != len(lines) or periods[0].date_start > first or periods[-1].date_end < last
                     or first > last or any(prev.date_end + timedelta(days=1) != current.date_start
                                         for prev, current in zip(periods, periods[1:]))):
                 raise ValidationError(_('%s tiene períodos incompletos dentro de la vigencia del contrato.', employee.display_name))
             if (contract.velatek_remuneration_mode != 'fixed' or contract.velatek_work_schedule_type != 'full_time'
-                    or contract.velatek_rotating_shift or contract.velatek_terms_ids.filtered(lambda t: first < t.effective_from <= last)
+                    or contract.velatek_rotating_shift
                     or any(line.absence_days or line.absence_hours or line.vacation_amount
                            or line.paid_leave_days or line.paid_leave_hours for line in lines)):
                 raise ValidationError(_('%s tiene una combinación que requiere revisión específica en SPU.', employee.display_name))
@@ -199,7 +228,7 @@ class HrPayrollFilingWizard(models.TransientModel):
                 raise ValidationError(_('%s requiere nombres, apellido e institución previsional compatibles con SPU.', employee.display_name))
             name_fields = [names[0], names[1] if len(names) > 1 else '', surname,
                            employee.velatek_segundo_apellido or '', employee.velatek_apellido_casada or '']
-            if any(len(name) > 40 or '\n' in name or '\r' in name for name in name_fields):
+            if any(len(name) > 40 or re.search(r'[\r\n,"]', name) for name in name_fields):
                 raise ValidationError(_('%s tiene un nombre o apellido con formato inválido para SPU.', employee.display_name))
             worker_days = (last - first).days + 1
             sick_days = sum(lines.mapped('sick_leave_days'))
@@ -230,13 +259,16 @@ class HrPayrollFilingWizard(models.TransientModel):
                     or (days > 0 and wage <= 0) or (days <= 0 and (subsidy_days != worker_days or wage or extra))
                     or sick_days < 0 or (subsidy and subsidy_days != sick_days)):
                 raise ValidationError(_('%s tiene bases o días de cotización que requieren revisión específica.', employee.display_name))
-            hours = contract._velatek_terms_on(first)[2]
-            if not 0 < hours <= 8 or hours != int(hours):
+            scheduled_hours = {
+                contract._velatek_terms_on(day)[2] for day, _last in contract._velatek_term_ranges(first, last)
+            }
+            hours = next(iter(scheduled_hours), 0)
+            if len(scheduled_hours) != 1 or not 0 < hours <= 8 or hours != int(hours):
                 raise ValidationError(_('%s requiere revisar las horas ordinarias para SPU.', employee.display_name))
             observations = []
-            if contract.date_end and start <= contract.date_end <= end:
+            if contract[CONTRACT_END] and start <= contract[CONTRACT_END] <= end:
                 observations.append('07')
-            if start <= contract.date_start <= end:
+            if start <= contract[CONTRACT_START] <= end:
                 observations.append('08')
             if sick_days:
                 observations.append('06')
@@ -244,10 +276,12 @@ class HrPayrollFilingWizard(models.TransientModel):
                 observations.append('02')
             if len(observations) > 2 or (not days and any(code in observations for code in ('07', '08'))):
                 raise ValidationError(_('%s combina más novedades de las que admite una línea SPU; revise su declaración.', employee.display_name))
+            document, document_type = self._spu_worker_document(employee)
             identity = [
                 employer, employer_number, start.strftime('%m%Y'),
-                self._digits(center.sv_spu_work_center, (3,), 'Centro de trabajo'),
-                self._digits(employee.velatek_dui, (9,), employee.display_name), '01',
+                self._digits(center.sv_spu_work_center, (3,),
+                             _('Correlativo ISSS del centro de trabajo de %s', employee.display_name)),
+                document, document_type,
                 self._digits(employee.velatek_isss, (9,), employee.display_name), code, *name_fields,
             ]
             if days > 0:
@@ -259,7 +293,7 @@ class HrPayrollFilingWizard(models.TransientModel):
                 rows.append(identity + [self._amount(subsidy), '0.00', '0.00', str(subsidy_days), str(int(hours)), '0', '12', '00'])
         if not rows:
             raise ValidationError(_('No hay empleados aptos para generar el CSV.'))
-        if len({(row[4], '12' in row[19:]) for row in rows}) != len(rows):
+        if len({(row[4], row[5], '12' in row[19:]) for row in rows}) != len(rows):
             raise ValidationError(_('Hay documentos de trabajador duplicados en el archivo.'))
         return rows
 
@@ -375,15 +409,19 @@ class HrPayrollFilingWizard(models.TransientModel):
         if self.employee_id and self.employee_id not in totals:
             raise ValidationError(_('El empleado no tiene remuneraciones registradas para el recálculo.'))
         rows = [['Empleado', 'Base acumulada', 'ISR acumulado según tabla', 'ISR meses anteriores',
-                 'ISR que corresponde al mes', 'ISR registrado en el mes', 'Saldo pendiente de retener', 'Constancia anterior']]
+                 'ISR que corresponde al mes', 'ISR registrado en el mes', 'Saldo pendiente de retener',
+                 'ISR retenido en exceso', 'Constancia anterior']]
         for employee, (base, previous, current) in totals.items():
             base = self.currency_id.round(base + self.prior_employer_base)
             previous += self.prior_employer_withholding
             tax = next((self.currency_id.round(fee + (base - excess) * rate)
                         for excess, maximum, fee, rate in brackets if base > excess and (not maximum or base <= maximum)), 0.0)
-            due = max(0.0, tax - previous)
-            rows.append([employee.name, *(self._amount(value) for value in (base, tax, previous, due, current, max(0.0, due - current))),
-                         self.prior_reference or ''])
+            previous = self.currency_id.round(previous)
+            current = self.currency_id.round(current)
+            due = max(0.0, self.currency_id.round(tax - previous))
+            balance = self.currency_id.round(tax - previous - current)
+            amounts = (base, tax, previous, due, current, max(0.0, balance), max(0.0, -balance))
+            rows.append([employee.name, *(self._amount(value) for value in amounts), self.prior_reference or ''])
         return rows
 
     def action_download(self):
@@ -439,7 +477,17 @@ class HrPayrollIsrReviewLine(models.TransientModel):
             if not (review.reference or '').strip() or review.withholding > review.taxable_net:
                 raise ValidationError(_('Documente la base fiscal y verifique que la retención no la exceda.'))
 
-    _sql_constraints = [
-        ('unique_review', 'unique(wizard_id, payroll_line_id)', 'La línea ya tiene una revisión fiscal.'),
-        ('nonnegative_amounts', 'check(taxable_net >= 0 and withholding >= 0)', 'Los importes no pueden ser negativos.'),
-    ]
+    if ODOO_19:
+        _unique_review = models.Constraint(
+            'unique(wizard_id, payroll_line_id)',
+            'La línea ya tiene una revisión fiscal.',
+        )
+        _nonnegative_amounts = models.Constraint(
+            'check(taxable_net >= 0 and withholding >= 0)',
+            'Los importes no pueden ser negativos.',
+        )
+    else:
+        _sql_constraints = [
+            ('unique_review', 'unique(wizard_id, payroll_line_id)', 'La línea ya tiene una revisión fiscal.'),
+            ('nonnegative_amounts', 'check(taxable_net >= 0 and withholding >= 0)', 'Los importes no pueden ser negativos.'),
+        ]

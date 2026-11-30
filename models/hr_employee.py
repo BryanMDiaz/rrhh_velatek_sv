@@ -2,6 +2,9 @@ from odoo import models, fields, api
 from odoo.exceptions import ValidationError
 import re
 
+from ..compatibility import ODOO_19
+
+
 LEGACY_FILE_FIELDS = (
     'velatek_cv_file',
     'velatek_dui_file',
@@ -11,40 +14,46 @@ LEGACY_FILE_FIELDS = (
     'velatek_resignation_file',
 )
 
+VELATEK_CERTIFICATES = [
+    ('basico', 'Nivel básico'),
+    ('bachiller', 'Bachiller'),
+    ('tecnico', 'Técnico'),
+    ('profesorado', 'Profesorado'),
+    ('egresado', 'Egresado'),
+    ('ingenieria', 'Ingeniería'),
+    ('arquitectura', 'Arquitectura / Arquitecto'),
+    ('medicina', 'Medicina / Médico'),
+    ('en_curso', 'Estudios en curso'),
+]
+
+
 class HrEmployee(models.Model):
     _inherit = 'hr.employee'
 
     # DATOS PERSONALES
     velatek_codigo = fields.Char(string='Codigo', default=lambda self: self.env['ir.sequence'].next_by_code('hr.employee.velatek.codigo'), copy=False)
     
-    _sql_constraints = [
-        ('velatek_codigo_unique', 'unique(velatek_codigo)', '¡El código de empleado debe ser único e irrepetible!')
-    ]
+    if ODOO_19:
+        _velatek_codigo_unique = models.Constraint(
+            'unique(velatek_codigo)',
+            '¡El código de empleado debe ser único e irrepetible!',
+        )
+    else:
+        _sql_constraints = [
+            ('velatek_codigo_unique', 'unique(velatek_codigo)', '¡El código de empleado debe ser único e irrepetible!')
+        ]
     
-    certificate = fields.Selection(
-        selection_add=[
-            ('basico', 'Nivel básico'),
-            ('bachiller', 'Bachiller'),
-            ('tecnico', 'Técnico'),
-            ('profesorado', 'Profesorado'),
-            ('egresado', 'Egresado'),
-            ('ingenieria', 'Ingeniería'),
-            ('arquitectura', 'Arquitectura / Arquitecto'),
-            ('medicina', 'Medicina / Médico'),
-            ('en_curso', 'Estudios en curso'),
-        ],
-        ondelete={
-            'basico': 'set null',
-            'bachiller': 'set null',
-            'tecnico': 'set null',
-            'profesorado': 'set null',
-            'egresado': 'set null',
-            'ingenieria': 'set null',
-            'arquitectura': 'set null',
-            'medicina': 'set null',
-            'en_curso': 'set null',
-        }
-    )
+    if ODOO_19:
+        def _get_certificate_selection(self):
+            return super()._get_certificate_selection() + [
+                (key, self.env._(label)) for key, label in VELATEK_CERTIFICATES
+            ]
+    else:
+        certificate = fields.Selection(
+            selection_add=VELATEK_CERTIFICATES,
+            ondelete={key: 'set null' for key, _label in VELATEK_CERTIFICATES},
+        )
+
     velatek_nombre_pila = fields.Char(string='Nombre')
     velatek_primer_apellido = fields.Char(string='Primer Apellido')
     velatek_segundo_apellido = fields.Char(string='Segundo Apellido')
@@ -60,17 +69,21 @@ class HrEmployee(models.Model):
             rec.velatek_short_name = f"{first_name} {first_surname}".strip()
     velatek_profesion = fields.Char(string='Profesion/Officio')
     velatek_nombre_afp = fields.Char(string='Nombre de la AFP (Legacy)', help='Campo deprecado. Usar el catálogo velatek_afp_id en su lugar.')
-    velatek_cuenta_bancaria = fields.Char(string='Cuenta Bancaria (Legacy)', help='Campo deprecado. Usar el campo estándar bank_account_id (res.partner.bank) en su lugar.')
+    velatek_cuenta_bancaria = fields.Char(groups='hr.group_hr_user', string='Cuenta Bancaria (Legacy)', help='Campo deprecado. Usar el campo estándar bank_account_id (res.partner.bank) en su lugar.')
 
     # DATOS DE IDENTIFICACIÓN
-    velatek_dui = fields.Char(string='DUI')
+    velatek_dui = fields.Char(groups='hr.group_hr_user', string='DUI')
+    sv_spu_document_type = fields.Selection(
+        [('01', 'DUI'), ('02', 'Pasaporte')], string='Documento para Planilla Única',
+        default='01', groups='hr.group_hr_user',
+    )
     velatek_is_homologated = fields.Boolean(string='Homologado con NIT', default=True)
     velatek_lugar_expedicion_dui = fields.Char(string='Lugar de expedición del DUI')
     velatek_fecha_expedicion_dui = fields.Date(string='Fecha de expedición del DUI')
     velatek_fecha_vencimiento_dui = fields.Date(string='Fecha de vencimiento del DUI')
-    velatek_nit = fields.Char(string='NIT')
-    velatek_nup = fields.Char(string='NUP')
-    velatek_isss = fields.Char(string='ISSS')
+    velatek_nit = fields.Char(groups='hr.group_hr_user', string='NIT')
+    velatek_nup = fields.Char(groups='hr.group_hr_user', string='NUP')
+    velatek_isss = fields.Char(groups='hr.group_hr_user', string='ISSS')
 
     # INFORMACIÓN PREVISIONAL
     velatek_afp_id = fields.Many2one('hr.afp', string='AFP')
@@ -87,12 +100,12 @@ class HrEmployee(models.Model):
         ('check', 'Cheque'),
         ('cash', 'Efectivo')
     ], string='Forma de pago')
-    velatek_bank_id = fields.Many2one('res.bank', string='Nombre del Banco')
+    velatek_bank_id = fields.Many2one('res.bank', groups='hr.group_hr_user', string='Nombre del Banco')
     velatek_bank_account_type = fields.Selection([
         ('savings', 'Ahorro'),
         ('checking', 'Corriente'),
         ('other', 'Otro')
-    ], string='Tipo de cuenta bancaria')
+    ], groups='hr.group_hr_user', string='Tipo de cuenta bancaria')
 
     # INFORMACIÓN ADMINISTRATIVA
     velatek_company_entry_date = fields.Date(string='Fecha de ingreso a la empresa')
@@ -110,7 +123,11 @@ class HrEmployee(models.Model):
         ('pending_documents', 'Pendiente de documentos'),
         ('complete', 'Completo'),
         ('validated', 'Validado')
-    ], string='Estado del expediente', default='incomplete', readonly=True, copy=False)
+    ], string='Estado del expediente', compute='_compute_employee_file_status', groups='hr.group_hr_user')
+    velatek_file_validated = fields.Boolean(copy=False, readonly=True, groups='hr.group_hr_user')
+    velatek_file_missing = fields.Char(
+        string='Documentos pendientes', compute='_compute_employee_file_status', groups='hr.group_hr_user',
+    )
 
     # CONTACTO DE EMERGENCIA
     velatek_emergency_relation = fields.Selection([
@@ -135,10 +152,10 @@ class HrEmployee(models.Model):
     velatek_cv_file = fields.Binary(string='Currículum Vitae (Archivo)', attachment=True)
     velatek_cv_filename = fields.Char(string='Nombre del archivo CV')
     
-    velatek_dui_file = fields.Binary(string='Copia de DUI (Archivo)', attachment=True)
+    velatek_dui_file = fields.Binary(groups='hr.group_hr_user', string='Copia de DUI (Archivo)', attachment=True)
     velatek_dui_filename = fields.Char(string='Nombre del archivo DUI')
     
-    velatek_isss_afp_file = fields.Binary(string='Copia de AFP/ISSS (Archivo)', attachment=True)
+    velatek_isss_afp_file = fields.Binary(groups='hr.group_hr_user', string='Copia de AFP/ISSS (Archivo)', attachment=True)
     velatek_isss_afp_filename = fields.Char(string='Nombre del archivo AFP/ISSS')
     
     velatek_contract_file = fields.Binary(string='Contrato Firmado (Archivo)', attachment=True)
@@ -301,61 +318,95 @@ class HrEmployee(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        vals_list = [dict(vals, velatek_employee_file_status='incomplete') for vals in vals_list]
+        vals_list = [dict(vals, velatek_file_validated=False) for vals in vals_list]
         employees = super().create(vals_list)
-        employees._sync_employee_file_status()
         for emp in employees:
             if emp.name and emp.work_contact_id and emp.work_contact_id.name != emp.name:
                 emp.work_contact_id.name = emp.name
         return employees
 
     def write(self, vals):
-        if 'velatek_employee_file_status' in vals:
+        if {'velatek_employee_file_status', 'velatek_file_validated'} & vals.keys():
             raise ValidationError('El estado se actualiza con los archivos. Usa «Validar expediente» para aprobarlo.')
         res = super().write(vals)
-        if vals.keys() & set(LEGACY_FILE_FIELDS):
-            self._sync_employee_file_status(keep_validation=False)
+        if vals.keys() & {*LEGACY_FILE_FIELDS, 'velatek_employment_type', 'velatek_company_entry_date', 'sv_spu_document_type'}:
+            self._sync_employee_file_status()
         if 'name' in vals or any(f in vals for f in ['velatek_nombre_pila', 'velatek_primer_apellido', 'velatek_segundo_apellido', 'velatek_apellido_casada']):
             for emp in self:
                 if emp.name and emp.work_contact_id and emp.work_contact_id.name != emp.name:
                     emp.work_contact_id.name = emp.name
         return res
 
-    def _get_legacy_file_status(self, uploaded):
-        if uploaded == len(LEGACY_FILE_FIELDS):
-            return 'complete'
-        return 'pending_documents' if uploaded else 'incomplete'
+    def _sync_employee_file_status(self):
+        validated = self.filtered('velatek_file_validated')
+        if validated:
+            super(HrEmployee, validated).write({'velatek_file_validated': False})
 
-    def _get_legacy_upload_counts(self):
-        return dict(self.env['ir.attachment'].sudo()._read_group(
-            [
-                ('res_model', '=', self._name),
-                ('res_id', 'in', self.ids),
-                ('res_field', 'in', LEGACY_FILE_FIELDS),
-                ('file_size', '>', 0),
-            ],
-            ['res_id'],
-            ['res_field:count_distinct'],
-        ))
+    @api.depends(
+        *LEGACY_FILE_FIELDS, 'velatek_employment_type', 'velatek_company_entry_date',
+        'sv_spu_document_type', 'velatek_file_validated', 'velatek_document_ids.active',
+        'velatek_document_ids.document_type_id', 'velatek_document_ids.document_number',
+        'velatek_document_ids.document_type_id.active', 'velatek_document_ids.document_type_id.code',
+        'velatek_document_ids.document_type_id.name', 'velatek_document_ids.document_type_id.requires_number',
+        'velatek_document_ids.document_type_id.requires_issue_date',
+        'velatek_document_ids.document_type_id.requires_expiration_date',
+        'velatek_document_ids.issue_date', 'velatek_document_ids.expiration_date',
+        'velatek_document_ids.attachment_file', 'velatek_document_ids.attachment_id.file_size',
+    )
+    def _compute_employee_file_status(self):
+        today = fields.Date.context_today(self)
+        required_types = self.env['hr.employee.document.type'].search([
+            ('is_required_for_employee_file', '=', True),
+        ])
+        for employee in self:
+            documents = employee.velatek_document_ids.filtered(lambda doc: doc.active and doc.document_type_id.active)
+            uploaded = {field for field in LEGACY_FILE_FIELDS if employee[field]}
+            supplied = documents.filtered(lambda doc: doc.attachment_file or doc.attachment_id.file_size)
+            valid = supplied.filtered(lambda doc: (
+                (not doc.issue_date or doc.issue_date <= today)
+                and (not doc.expiration_date or doc.expiration_date >= today)
+                and (not doc.document_type_id.requires_number or doc.document_number)
+                and (not doc.document_type_id.requires_issue_date or doc.issue_date)
+                and (not doc.document_type_id.requires_expiration_date or doc.expiration_date)
+            ))
+            def document_keys(records):
+                return {
+                    value.strip().casefold()
+                    for doc_type in records.document_type_id
+                    for value in (doc_type.code, doc_type.name) if value
+                }
 
-    @api.onchange(*LEGACY_FILE_FIELDS)
-    def _onchange_legacy_file_status(self):
-        uploaded = sum(bool(self[field_name]) for field_name in LEGACY_FILE_FIELDS)
-        self.velatek_employee_file_status = self._get_legacy_file_status(uploaded)
-
-    def _sync_employee_file_status(self, keep_validation=True):
-        counts = self._get_legacy_upload_counts()
-        by_status = self.grouped(lambda employee: employee._get_legacy_file_status(counts.get(employee.id, 0)))
-        for status, employees in by_status.items():
-            employees = employees.filtered(
-                lambda employee: employee.velatek_employee_file_status != status
-                and not (keep_validation and status == 'complete' and employee.velatek_employee_file_status == 'validated')
-            )
-            if employees:
-                super(HrEmployee, employees).write({'velatek_employee_file_status': status})
+            valid_keys = document_keys(valid)
+            managed_keys = document_keys(documents)
+            passport = employee.sv_spu_document_type == '02'
+            requirements = [
+                (self.env._('Identificación'), {'pasaporte'} if passport else {'dui', 'copia de dui'},
+                 'velatek_dui_file' if not passport else None),
+            ]
+            employment = employee.velatek_employment_type
+            if employee.velatek_company_entry_date or employment:
+                requirements.append((self.env._('Contrato firmado'), {'contrato firmado', 'contrato_firmado'},
+                                     'velatek_contract_file'))
+            if employment in ('permanent', 'temporary', 'eventual'):
+                requirements.append((self.env._('Afiliación AFP/ISSS'), {'afp/isss', 'copia de afp/isss', 'afp_isss'},
+                                     'velatek_isss_afp_file'))
+            missing = [
+                label for label, keys, legacy_field in requirements
+                if not (keys & valid_keys or (legacy_field in uploaded and not keys & managed_keys))
+            ]
+            missing.extend((required_types - valid.document_type_id).mapped('name'))
+            employee.velatek_file_missing = ', '.join(dict.fromkeys(missing))
+            if missing:
+                employee.velatek_employee_file_status = 'pending_documents' if uploaded or supplied else 'incomplete'
+            else:
+                employee.velatek_employee_file_status = 'validated' if employee.velatek_file_validated else 'complete'
 
     def action_validate_employee_file(self):
+        from .operational_security import USER, require_group
+
         self.ensure_one()
-        if self._get_legacy_upload_counts().get(self.id, 0) != len(LEGACY_FILE_FIELDS):
-            raise ValidationError('Debes adjuntar los seis archivos para validar el expediente.')
-        return super().write({'velatek_employee_file_status': 'validated'})
+        require_group(self, USER)
+        if self.velatek_employee_file_status != 'complete':
+            raise ValidationError(self.env._('Complete los documentos pendientes del expediente: %s.',
+                                            self.velatek_file_missing or '—'))
+        return super().write({'velatek_file_validated': True})

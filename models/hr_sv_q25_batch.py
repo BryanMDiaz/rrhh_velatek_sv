@@ -5,6 +5,8 @@ from odoo.exceptions import ValidationError
 
 from .operational_security import MANAGER, require_group
 
+from ..compatibility import ODOO_19, CONTRACT_MODEL, CONTRACT_START, CONTRACT_END
+
 
 class HrSvQ25Batch(models.Model):
     _name = 'hr.sv.q25.batch'
@@ -19,9 +21,15 @@ class HrSvQ25Batch(models.Model):
     payroll_id = fields.Many2one('hr.payroll', string='Planilla del lote', readonly=True, ondelete='restrict', copy=False)
     payroll_state = fields.Selection(related='payroll_id.state')
 
-    _sql_constraints = [
-        ('unique_company_year', 'unique(company_id, year)', 'Ya existe un lote por compañía y ejercicio.'),
-    ]
+    if ODOO_19:
+        _unique_company_year = models.Constraint(
+            'unique(company_id, year)',
+            'Ya existe un lote por compañía y ejercicio.',
+        )
+    else:
+        _sql_constraints = [
+            ('unique_company_year', 'unique(company_id, year)', 'Ya existe un lote por compañía y ejercicio.'),
+        ]
 
     @api.depends('payment_date')
     def _compute_year(self):
@@ -50,28 +58,28 @@ class HrSvQ25Batch(models.Model):
 
     def _contracts(self):
         self.ensure_one()
-        return self.env['hr.contract'].with_context(active_test=False).search([
+        return self.env[CONTRACT_MODEL].with_context(active_test=False).search([
             ('company_id', '=', self.company_id.id), ('employee_id', '!=', False),
             ('state', 'in', ('open', 'close')),
-            ('date_start', '<=', self.payment_date),
-            '|', ('date_end', '=', False), ('date_end', '>=', date(self.year - 1, 1, 15)),
-        ], order='date_start desc, id desc')
+            (CONTRACT_START, '<=', self.payment_date),
+            '|', (CONTRACT_END, '=', False), (CONTRACT_END, '>=', date(self.year - 1, 1, 15)),
+        ], order=f'{CONTRACT_START} desc, id desc')
 
     def _assessment(self, contracts, line, january, settlements):
         self.ensure_one()
         payment = self.payment_date
         cutoff = date(payment.year, 1, 14)
         professional = self.env.ref('rrhh_velatek_sv.contract_type_professional_services')
-        active = contracts.filtered(lambda c: not c.date_end or c.date_end >= payment)
+        active = contracts.filtered(lambda c: not c[CONTRACT_END] or c[CONTRACT_END] >= payment)
         contract = (active or contracts)[0]
-        start = contract.date_start
+        start = contract[CONTRACT_START]
         wage = expected = 0
         prior_paid = settlements.filtered(lambda case: case.paid_by_id and case.q25_january_amount > 0)
         linked = january.payroll_id and january.payroll_id.state != 'cancelled'
         if linked or prior_paid:
             status, reason = 'eligible', _('Existe un pago de enero en planilla o en liquidación.')
             if linked:
-                contract, start, wage, expected = january.contract_id, january.service_start or january.contract_id.date_start, january.wage_snapshot, january.q25_amount
+                contract, start, wage, expected = january.contract_id, january.service_start or january.contract_id[CONTRACT_START], january.wage_snapshot, january.q25_amount
             else:
                 expected = sum(prior_paid.mapped('q25_january_amount'))
         elif not active:
@@ -85,14 +93,14 @@ class HrSvQ25Batch(models.Model):
             status, reason = 'excluded', _('Contrato registrado como servicios profesionales independientes.')
         else:
             # A verified date may document continuity beyond the available contracts.
-            history = self.env['hr.contract'].with_context(active_test=False).search([
+            history = self.env[CONTRACT_MODEL].with_context(active_test=False).search([
                 ('company_id', '=', self.company_id.id), ('employee_id', '=', contract.employee_id.id),
-                ('state', 'in', ('open', 'close')), ('date_start', '<', start), ('date_end', '!=', False),
+                ('state', 'in', ('open', 'close')), (CONTRACT_START, '<', start), (CONTRACT_END, '!=', False),
                 ('contract_type_id', '!=', professional.id),
-            ], order='date_start desc, id desc')
+            ], order=f'{CONTRACT_START} desc, id desc')
             for prior in history:
-                if prior.date_end >= start - timedelta(days=1):
-                    start = prior.date_start
+                if prior[CONTRACT_END] >= start - timedelta(days=1):
+                    start = prior[CONTRACT_START]
                 else:
                     break
             if line.reviewed_service_start and line.review_reference:
@@ -202,7 +210,7 @@ class HrSvQ25BatchLine(models.Model):
     company_id = fields.Many2one(related='batch_id.company_id', store=True)
     currency_id = fields.Many2one(related='batch_id.currency_id')
     employee_id = fields.Many2one('hr.employee', required=True, readonly=True)
-    contract_id = fields.Many2one('hr.contract', readonly=True)
+    contract_id = fields.Many2one(CONTRACT_MODEL, readonly=True)
     service_start = fields.Date(string='Inicio de servicio aplicado', readonly=True)
     nominal = fields.Monetary(string='Base nominal', readonly=True)
     expected_amount = fields.Monetary(string='Devengado de enero', readonly=True)
@@ -226,10 +234,20 @@ class HrSvQ25BatchLine(models.Model):
     settlement_pending = fields.Monetary(string='Última salida pendiente', compute='_compute_tracking')
     settlement_id = fields.Many2one('hr.sv.benefit', string='Última liquidación', compute='_compute_tracking')
 
-    _sql_constraints = [
-        ('unique_employee', 'unique(batch_id, employee_id)', 'La persona ya está evaluada en este lote.'),
-        ('review_values', 'check(verified_nominal >= 0 and verified_days between 0 and 365)', 'Revise el salario y los días verificados.'),
-    ]
+    if ODOO_19:
+        _unique_employee = models.Constraint(
+            'unique(batch_id, employee_id)',
+            'La persona ya está evaluada en este lote.',
+        )
+        _review_values = models.Constraint(
+            'check(verified_nominal >= 0 and verified_days between 0 and 365)',
+            'Revise el salario y los días verificados.',
+        )
+    else:
+        _sql_constraints = [
+            ('unique_employee', 'unique(batch_id, employee_id)', 'La persona ya está evaluada en este lote.'),
+            ('review_values', 'check(verified_nominal >= 0 and verified_days between 0 and 365)', 'Revise el salario y los días verificados.'),
+        ]
 
     def write(self, vals):
         if not self.env.su:
@@ -241,7 +259,7 @@ class HrSvQ25BatchLine(models.Model):
 
     @api.constrains('reviewed_service_start', 'contract_id')
     def _check_reviewed_start(self):
-        if self.filtered(lambda row: row.reviewed_service_start and row.reviewed_service_start > row.contract_id.date_start):
+        if self.filtered(lambda row: row.reviewed_service_start and row.reviewed_service_start > row.contract_id[CONTRACT_START]):
             raise ValidationError(_('El inicio continuo verificado debe ser igual o anterior al inicio del contrato.'))
 
     @api.depends('assessment', 'january_case_id.payroll_id.state', 'january_case_id.payroll_id.payment_verified_by_id')

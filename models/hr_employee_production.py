@@ -4,6 +4,9 @@ from .operational_security import (
     USER, RESPONSIBLE, MANAGER, require_group, check_create, check_write, check_edit,
 )
 
+from ..compatibility import CONTRACT_MODEL, CONTRACT_START, CONTRACT_END
+
+
 class HrEmployeeProduction(models.Model):
     _name = 'hr.employee.production'
     _check_company_auto = True
@@ -11,7 +14,7 @@ class HrEmployeeProduction(models.Model):
     _order = 'date desc'
 
     employee_id = fields.Many2one('hr.employee', string='Empleado', required=True, check_company=True)
-    contract_id = fields.Many2one('hr.contract', string='Contrato', required=True, check_company=True)
+    contract_id = fields.Many2one(CONTRACT_MODEL, string='Contrato', required=True, check_company=True)
     project_id = fields.Many2one('project.project', string='Proyecto', check_company=True)
     
     date = fields.Date(string='Fecha', default=fields.Date.context_today, required=True)
@@ -132,15 +135,15 @@ class HrEmployeeProduction(models.Model):
         for record in self:
             if record.date and record.contract_id:
                 contract = record.contract_id
-                if contract.date_start and record.date < contract.date_start:
+                if contract[CONTRACT_START] and record.date < contract[CONTRACT_START]:
                     raise ValidationError(
                         "La fecha de producción (%s) está fuera de la vigencia del contrato (inicio: %s)."
-                        % (record.date, contract.date_start)
+                        % (record.date, contract[CONTRACT_START])
                     )
-                if contract.date_end and record.date > contract.date_end:
+                if contract[CONTRACT_END] and record.date > contract[CONTRACT_END]:
                     raise ValidationError(
                         "La fecha de producción (%s) está fuera de la vigencia del contrato (fin: %s)."
-                        % (record.date, contract.date_end)
+                        % (record.date, contract[CONTRACT_END])
                     )
 
     @api.constrains('contract_id', 'unit')
@@ -169,10 +172,10 @@ class HrEmployeeProduction(models.Model):
             ('employee_id', '=', self.employee_id.id),
             ('company_id', '=', (self.company_id or self.env.company).id),
             ('state', '=', 'open'),
-            ('date_start', '<=', ref_date),
-            '|', ('date_end', '=', False), ('date_end', '>=', ref_date),
+            (CONTRACT_START, '<=', ref_date),
+            '|', (CONTRACT_END, '=', False), (CONTRACT_END, '>=', ref_date),
         ]
-        contracts = self.env['hr.contract'].search(domain)
+        contracts = self.env[CONTRACT_MODEL].search(domain)
 
         if len(contracts) == 1:
             self.contract_id = contracts

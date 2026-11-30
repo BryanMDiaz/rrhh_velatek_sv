@@ -2,7 +2,15 @@ from datetime import datetime, time, timedelta
 
 import pytz
 from odoo import _, api, fields, models
-from odoo.addons.resource.models.utils import Intervals, sum_intervals
+
+from ..compatibility import ODOO_19
+
+
+if ODOO_19:
+    from odoo.tools.date_utils import sum_intervals
+    from odoo.tools.intervals import Intervals
+else:
+    from odoo.addons.resource.models.utils import Intervals, sum_intervals
 
 
 class HrIncidentAttendance(models.Model):
@@ -14,7 +22,8 @@ class HrIncidentAttendance(models.Model):
         groups='hr_attendance.group_hr_attendance_officer',
     )
 
-    @api.depends('employee_id', 'contract_id', 'date', 'date_from', 'date_to')
+    @api.depends('employee_id', 'contract_id', 'date', 'date_from', 'date_to',
+                 'incident_type', 'state', 'quantity_hours', 'amount')
     def _compute_attendance_reconciliation(self):
         attendance_model = self.env['hr.attendance']
         timezone = pytz.timezone('America/El_Salvador')
@@ -40,11 +49,14 @@ class HrIncidentAttendance(models.Model):
             ])
             resource = employee.resource_id
             lines = []
+            extra_hours = 0.0
+            complete = bool(punches)
             for offset in range((last - first).days + 1):
                 day = first + timedelta(days=offset)
                 start, end = midnight(day), midnight(day + timedelta(days=1))
                 _wage, calendar, _hours = incident.contract_id._velatek_terms_on(day)
                 if not calendar:
+                    complete = False
                     lines.append(_('%(day)s · Sin horario contractual', day=day))
                     continue
                 planned = calendar._work_intervals_batch(start, end, resources=resource)[resource.id]
@@ -62,14 +74,29 @@ class HrIncidentAttendance(models.Model):
                     if lower < upper:
                         intervals.append((lower, upper, punch))
                 worked = Intervals(intervals) - lunch
+                outside_hours = sum_intervals(worked - planned)
+                extra_hours += outside_hours
                 detail = _(
                     '%(day)s · %(schedule)s · Previstas %(planned).2f h · Marcadas %(worked).2f h · '
                     'Fuera de jornada %(extra).2f h · Sin marcación en jornada %(missing).2f h',
                     day=day, schedule=calendar.name, planned=sum_intervals(planned),
-                    worked=sum_intervals(worked), extra=sum_intervals(worked - planned),
+                    worked=sum_intervals(worked), extra=outside_hours,
                     missing=sum_intervals(planned - worked),
                 )
                 if open_punch:
+                    complete = False
                     detail += _(' · Marcación abierta')
                 lines.append(detail)
+            if incident.incident_type == 'overtime':
+                lines.append(_(
+                    'Horas extra de la incidencia: %(hours).2f h · Importe: %(amount).2f',
+                    hours=incident.quantity_hours, amount=incident.amount,
+                ))
+                if not complete:
+                    lines.append(_('Marcaciones incompletas para conciliar las horas extra.'))
+                elif incident.quantity_hours - extra_hours > 0.01:
+                    lines.append(_(
+                        'Revise la diferencia: la incidencia supera las %.2f h fuera de jornada registradas.',
+                        extra_hours,
+                    ))
             incident.attendance_reconciliation = '\n'.join(lines)

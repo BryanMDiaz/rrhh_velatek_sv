@@ -7,6 +7,8 @@ import re
 
 from ..models.velatek_contract_utils import calcular_edad, fecha_a_letras, monto_a_letras, numero_a_letras
 
+from ..compatibility import ODOO_19, CONTRACT_MODEL, CONTRACT_START, CONTRACT_END, EMPLOYEE_SEX, EMPLOYEE_BANK_ACCOUNTS
+
 
 CONTRACT_BLANK = '__________________'
 CONTRACT_VARIABLE_PATTERN = r'\{\{\s*(.*?)\s*\}\}'
@@ -61,12 +63,14 @@ ORIGINAL_TEMPLATE_VARIABLES = {
 }
 
 OPTIONAL_AUTOFILL = {
+    'calidad y documento de representación': 'legal_representative.capacity_and_authority',
     'dirección del lugar de trabajo': 'contract.work_address',
     'días laborables': 'work_schedule.days',
     'funciones del cargo': 'job.description',
     'horario detallado': 'work_schedule.hours',
     'horario y dedicación': 'work_schedule.hours',
     'residencia de la persona trabajadora': 'employee.private_city',
+    'personas dependientes y sus datos, o ninguna': 'employee.economic_dependents',
     'salario pactado': 'contract.agreed_pay',
 }
 
@@ -75,7 +79,7 @@ class HrContractGenerateConfirmWizard(models.TransientModel):
     _name = 'hr.contract.generate.confirm.wizard'
     _description = 'Confirmar Generación de Contrato'
 
-    contract_id = fields.Many2one('hr.contract', string='Contrato', required=True)
+    contract_id = fields.Many2one(CONTRACT_MODEL, string='Contrato', required=True)
 
     def action_confirm(self):
         self.ensure_one()
@@ -85,7 +89,7 @@ class HrContractGenerateWizard(models.TransientModel):
     _name = 'hr.contract.generate.wizard'
     _description = 'Wizard para generar contrato'
 
-    contract_id = fields.Many2one('hr.contract', string='Contrato', required=True)
+    contract_id = fields.Many2one(CONTRACT_MODEL, string='Contrato', required=True)
     template_id = fields.Many2one('hr.contract.template', string='Plantilla', required=True, domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]")
     company_id = fields.Many2one('res.company', related='contract_id.company_id')
     signature_date = fields.Date(string='Fecha de Firma', default=fields.Date.context_today, required=True)
@@ -111,9 +115,11 @@ class HrContractGenerateWizard(models.TransientModel):
 
         attendances = calendar.attendance_ids.filtered(
             lambda line: not line.display_type and line.day_period != 'lunch'
-            and (not line.resource_id or line.resource_id == employee.resource_id)
-            and (not line.date_from or (date_start and line.date_from <= date_start))
-            and (not line.date_to or (date_start and line.date_to >= date_start))
+            and (ODOO_19 or (
+                (not line.resource_id or line.resource_id == employee.resource_id)
+                and (not line.date_from or (date_start and line.date_from <= date_start))
+                and (not line.date_to or (date_start and line.date_to >= date_start))
+            ))
         ).sorted(lambda line: (line.week_type or '', line.dayofweek, line.hour_from))
         days = dict(self.env['resource.calendar.attendance']._fields['dayofweek']._description_selection(self.env))
         intervals = {}
@@ -133,11 +139,17 @@ class HrContractGenerateWizard(models.TransientModel):
             'work_schedule.days': ', '.join(days[day] for day in workdays),
         }
 
+    def _contract_employer(self):
+        company = self.contract_id.company_id or self.template_id.company_id or self.env.company
+        if company.parent_id and company.velatek_contract_use_parent_employer:
+            return company.root_id.sudo()
+        return company
+
     def _get_safe_dict(self):
         self.ensure_one()
         contract = self.contract_id
         employee = contract.employee_id
-        company = contract.company_id
+        company = self._contract_employer()
         legal_rep = company.velatek_legal_representative_id
         work_location = contract.velatek_work_location_id or employee.work_location_id
         work_address = work_location.address_id or employee.address_id
@@ -185,6 +197,9 @@ class HrContractGenerateWizard(models.TransientModel):
 
         # Empresa
         safe_dict = {
+            'legal_representative.capacity_and_authority': ', '.join(filter(None, (
+                company.velatek_representative_capacity, company.velatek_representative_authority,
+            ))),
             'company.name': company.name or '',
             'company.vat': company.vat or '',
             'company.street': company.street or '',
@@ -224,20 +239,23 @@ class HrContractGenerateWizard(models.TransientModel):
         edad_emp = calcular_edad(employee.birthday, self.signature_date)
         safe_dict.update({
             'employee.name': employee.name or '',
-            'employee.dui': employee.velatek_dui or employee.identification_id or '',
+            'employee.economic_dependents': ', '.join(
+                employee.velatek_beneficiary_ids.filtered('is_economic_dependent').mapped('name')
+            ),
+            'employee.dui': self._employee_contract_document(employee),
             'employee.nit': employee.velatek_nit or '',
             'employee.nup': employee.velatek_nup or '',
             'employee.isss': employee.velatek_isss or '',
             'employee.ssnid': employee.ssnid or '',
             'employee.profession': employee.velatek_profesion or employee.job_title or '',
             'employee.code': employee.velatek_codigo or '',
-            'employee.gender': selection_label(employee, 'gender'),
+            'employee.gender': selection_label(employee, EMPLOYEE_SEX),
             'employee.marital': selection_label(employee, 'marital'),
             'employee.nationality': employee.country_id.name or '',
             'employee.dui_place': employee.velatek_lugar_expedicion_dui or '',
             'employee.dui_date': employee.velatek_fecha_expedicion_dui.strftime('%d/%m/%Y') if employee.velatek_fecha_expedicion_dui else '',
             'employee.payment_method': selection_label(employee, 'velatek_payment_method'),
-            'employee.bank': (employee.bank_account_id.bank_id or employee.velatek_bank_id).name or '',
+            'employee.bank': (employee[EMPLOYEE_BANK_ACCOUNTS][:1].bank_id or employee.velatek_bank_id).name or '',
             'employee.birth_date': employee.birthday.strftime('%d/%m/%Y') if employee.birthday else '',
             'employee.age': str(edad_emp) if employee.birthday else '',
             'employee.age_words': numero_a_letras(edad_emp).lower() if employee.birthday else '',
@@ -250,9 +268,9 @@ class HrContractGenerateWizard(models.TransientModel):
         # Contrato
         safe_dict.update({
             'contract.name': contract.name or '',
-            'contract.date_start': contract.date_start.strftime('%d/%m/%Y') if contract.date_start else '',
-            'contract.date_end': contract.date_end.strftime('%d/%m/%Y') if contract.date_end else 'indefinido',
-            'contract.fixed_end_date': contract.date_end.strftime('%d/%m/%Y') if contract.date_end else '',
+            'contract.date_start': contract[CONTRACT_START].strftime('%d/%m/%Y') if contract[CONTRACT_START] else '',
+            'contract.date_end': contract[CONTRACT_END].strftime('%d/%m/%Y') if contract[CONTRACT_END] else 'indefinido',
+            'contract.fixed_end_date': contract[CONTRACT_END].strftime('%d/%m/%Y') if contract[CONTRACT_END] else '',
             'contract.contract_type': contract.contract_type_id.name if contract.contract_type_id else '',
             'contract.wage': f"{wage:,.2f}",
             'contract.wage_words': monto_a_letras(wage),
@@ -278,7 +296,7 @@ class HrContractGenerateWizard(models.TransientModel):
             'signature_date': self.signature_date.strftime('%d/%m/%Y') if self.signature_date else '',
             'signature_date_words': fecha_a_letras(self.signature_date),
         })
-        safe_dict.update(self._get_schedule_values(calendar, employee, effective_date or contract.date_start))
+        safe_dict.update(self._get_schedule_values(calendar, employee, effective_date or contract[CONTRACT_START]))
 
         return safe_dict
 
@@ -288,7 +306,7 @@ class HrContractGenerateWizard(models.TransientModel):
             self.warning_message = False
             return
 
-        company = self.contract_id.company_id or self.template_id.company_id or self.env.company
+        company = self._contract_employer()
         logo = company.with_context(bin_size=False).logo_web if not company.uses_default_logo else False
         html_content = str(self.template_id.body_html)
         if logo:
@@ -337,15 +355,56 @@ class HrContractGenerateWizard(models.TransientModel):
         else:
             self.warning_message = False
 
+    def _employee_contract_document(self, employee):
+        if employee.sv_spu_document_type == '02':
+            return (employee.passport_id or '').strip()
+        return (employee.velatek_dui or employee.identification_id or employee.passport_id or '').strip()
+
     def action_generate(self):
         self.ensure_one()
         if self.env.context.get('contract_preview_only'):
             raise UserError("Usa «Generar contrato» para guardar el documento.")
         if self.effective_terms_id.contract_id and self.effective_terms_id.contract_id != self.contract_id:
             raise UserError('Seleccione una vigencia del mismo contrato.')
+        employee = self.contract_id.employee_id
+        missing = [
+            label for value, label in (
+                (employee.name, 'nombre completo'),
+                (self._employee_contract_document(employee), 'documento de identidad'),
+                (employee.private_street and employee.private_city, 'dirección y municipio de residencia'),
+            ) if not value
+        ]
+        if missing:
+            raise UserError(self.env._(
+                'Complete los datos del empleado antes de generar el contrato: %s.',
+                ', '.join(self.env._(label) for label in missing),
+            ))
+        employer = self._contract_employer()
+        representative = employer.velatek_legal_representative_id
+        values = self._get_safe_dict()
+        required = [
+            (employer.name and employer.vat and employer.street and employer.city, 'razón social, NIT y domicilio del empleador'),
+            (representative.name and representative.velatek_dui, 'nombre e identificación del representante'),
+            (employer.velatek_representative_capacity and employer.velatek_representative_authority,
+             'calidad y acreditación del representante'),
+        ]
+        professional_type = self.env.ref('rrhh_velatek_sv.contract_type_professional_services', raise_if_not_found=False)
+        if self.contract_id.contract_type_id != professional_type:
+            required.extend([
+                (values['contract.date_start'], 'fecha de inicio'),
+                (values['job.name'] and values['job.description'], 'puesto y descripción de funciones'),
+                (values['contract.work_address'], 'dirección del centro de trabajo'),
+                (values.get('work_schedule.hours'), 'horario de trabajo'),
+                (values['contract.agreed_pay'] and values['contract.payment_frequency'] and values['employee.payment_method'],
+                 'remuneración, periodicidad y forma de pago'),
+            ])
+        missing = [self.env._(label) for value, label in required if not value or not str(value).strip()]
+        if missing:
+            raise UserError(self.env._('Complete los datos antes de emitir el contrato: %s.', ', '.join(missing)))
+        self._render_preview()
         if not self.preview_html:
-            self._render_preview()
-        
+            raise UserError(self.env._('Seleccione una plantilla con contenido para emitir el contrato.'))
+
         doc = self.env['hr.contract.generated.document'].create({
             'name': self.generated_name or 'Contrato Generado',
             'contract_id': self.contract_id.id,

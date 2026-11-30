@@ -1,3 +1,4 @@
+from . import compatibility_data
 from . import hr_sv_minimum_wage
 from . import hr_employee
 from . import hr_employee_beneficiary

@@ -1,5 +1,8 @@
 from odoo import models, fields
 
+from ..compatibility import ODOO_19
+
+
 class HrContractTemplate(models.Model):
     _name = 'hr.contract.template'
     _description = 'Plantilla de Contrato'
@@ -15,13 +18,19 @@ class HrContractTemplate(models.Model):
     is_default = fields.Boolean(string='Por defecto para el tipo de contrato')
     notes = fields.Text(string='Notas internas')
 
-    _sql_constraints = [
-        (
-            'name_company_uniq',
+    if ODOO_19:
+        _name_company_uniq = models.Constraint(
             'unique(name, company_id, version)',
             'El nombre y la versión de la plantilla deben ser únicos por compañía.',
         )
-    ]
+    else:
+        _sql_constraints = [
+            (
+                'name_company_uniq',
+                'unique(name, company_id, version)',
+                'El nombre y la versión de la plantilla deben ser únicos por compañía.',
+            )
+        ]
 
     def action_preview_template(self):
         self.ensure_one()

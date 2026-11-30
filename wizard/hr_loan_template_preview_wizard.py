@@ -4,13 +4,16 @@ from lxml import html
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
 
+from ..compatibility import CONTRACT_MODEL, EMPLOYEE_CONTRACTS
+
+
 class HrLoanTemplatePreviewWizard(models.TransientModel):
     _name = 'hr.loan.template.preview.wizard'
     _description = 'Vista Previa de Plantilla de Préstamo'
 
     template_id = fields.Many2one('hr.employee.loan.template', string='Plantilla', required=True)
-    employee_id = fields.Many2one('hr.employee', string='Empleado de Muestra', domain="[('contract_ids.state', '=', 'open')]")
-    contract_id = fields.Many2one('hr.contract', string='Contrato de Muestra', domain="[('employee_id', '=', employee_id), ('state', '=', 'open')]")
+    employee_id = fields.Many2one('hr.employee', string='Empleado de Muestra', domain=f"[('{EMPLOYEE_CONTRACTS}.state', '=', 'open')]")
+    contract_id = fields.Many2one(CONTRACT_MODEL, string='Contrato de Muestra', domain="[('employee_id', '=', employee_id), ('state', '=', 'open')]")
     loan_id = fields.Many2one('hr.employee.loan', string='Préstamo Real (Opcional)')
     editing_loan_id = fields.Many2one('hr.employee.loan', readonly=True)
     preview_html = fields.Html(string='Contenido del contrato', sanitize=False)
@@ -63,7 +66,7 @@ class HrLoanTemplatePreviewWizard(models.TransientModel):
     @api.onchange('employee_id')
     def _onchange_employee_id(self):
         if self.employee_id:
-            contract = self.env['hr.contract'].search([
+            contract = self.env[CONTRACT_MODEL].search([
                 ('employee_id', '=', self.employee_id.id),
                 ('state', '=', 'open')
             ], limit=1)

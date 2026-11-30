@@ -3,7 +3,8 @@ from io import BytesIO
 
 from odoo import _, api, models
 from odoo.exceptions import UserError
-from odoo.tools.misc import file_open, xlsxwriter
+import xlsxwriter
+from odoo.tools.misc import file_open
 
 
 GROUP_COLORS = {

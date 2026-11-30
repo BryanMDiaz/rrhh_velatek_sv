@@ -3,6 +3,8 @@ from odoo.exceptions import ValidationError
 
 from .operational_security import MANAGER, require_group
 
+from ..compatibility import ODOO_19, CONTRACT_MODEL
+
 
 PAYMENT_FIELDS = {
     'payment_date', 'payment_reference', 'payment_verified_amount', 'payment_proof',
@@ -11,7 +13,7 @@ PAYMENT_FIELDS = {
 
 
 class HrFiscalContract(models.Model):
-    _inherit = 'hr.contract'
+    _inherit = CONTRACT_MODEL
 
     sv_honorarium_isr_profile = fields.Selection([
         ('domestic_individual', 'Persona natural domiciliada, art. 156 (10 %)'),
@@ -68,7 +70,10 @@ class HrPayrollFiscal(models.Model):
     @api.depends('line_ids.total_to_settle')
     def _compute_payment_due_total(self):
         for payroll in self:
-            payroll.payment_due_total = sum(payroll.line_ids.mapped('total_to_settle'))
+            payroll.payment_due_total = sum(
+                amount for amount in payroll.line_ids.mapped('total_to_settle')
+                if payroll.currency_id.compare_amounts(amount, 0) > 0
+            )
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -150,8 +155,22 @@ class HrPayrollPaymentEvent(models.Model):
     rejection_reason = fields.Char(string='Motivo del rechazo')
     recorded_by = fields.Many2one('res.users', string='Registrado por', required=True)
 
-    _sql_constraints = [
-        ('unique_bank_line', 'unique(bank_line_id)', 'Esta transacción bancaria ya fue aplicada a una planilla.'),
-        ('unique_reference', 'unique(payroll_id, state, normalized_reference)', 'Ya se registró este movimiento en la planilla.'),
-        ('positive_amount', 'check(amount > 0)', 'El importe registrado debe ser positivo.'),
-    ]
+    if ODOO_19:
+        _unique_bank_line = models.Constraint(
+            'unique(bank_line_id)',
+            'Esta transacción bancaria ya fue aplicada a una planilla.',
+        )
+        _unique_reference = models.Constraint(
+            'unique(payroll_id, state, normalized_reference)',
+            'Ya se registró este movimiento en la planilla.',
+        )
+        _positive_amount = models.Constraint(
+            'check(amount > 0)',
+            'El importe registrado debe ser positivo.',
+        )
+    else:
+        _sql_constraints = [
+            ('unique_bank_line', 'unique(bank_line_id)', 'Esta transacción bancaria ya fue aplicada a una planilla.'),
+            ('unique_reference', 'unique(payroll_id, state, normalized_reference)', 'Ya se registró este movimiento en la planilla.'),
+            ('positive_amount', 'check(amount > 0)', 'El importe registrado debe ser positivo.'),
+        ]

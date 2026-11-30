@@ -1,11 +1,56 @@
 from odoo import _, models, fields, api
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 import uuid
 
 from .hr_sv_minimum_wage import FREQUENCY_FACTORS, SECTORS
 
+from ..compatibility import ODOO_19, CONTRACT_MODEL, CONTRACT_START, CONTRACT_END
+
+
 class HrContract(models.Model):
-    _inherit = 'hr.contract'
+    _inherit = CONTRACT_MODEL
+
+    if ODOO_19:
+        # Payroll operators read the same contractual values used in Odoo 18.
+        # Editing the native salary and contractual dates stays with HR managers.
+        contract_date_start = fields.Date(groups='hr.group_hr_user')
+        contract_date_end = fields.Date(groups='hr.group_hr_user')
+        wage = fields.Monetary(groups='hr.group_hr_user')
+        contract_type_id = fields.Many2one(groups='hr.group_hr_user')
+
+        def _check_velatek_contract_write_access(self, vals):
+            protected = {CONTRACT_START, CONTRACT_END, 'wage', 'contract_type_id', 'state'}
+            if protected.intersection(vals) and not self.env.su and not self.env.user.has_group('hr.group_hr_manager'):
+                raise AccessError(_('Solo el responsable de administración de RRHH puede modificar estas condiciones contractuales.'))
+
+        @api.model_create_multi
+        def create(self, vals_list):
+            for vals in vals_list:
+                self._check_velatek_contract_write_access({field for field, value in vals.items() if value})
+            return super().create(vals_list)
+
+        def write(self, vals):
+            self._check_velatek_contract_write_access(vals)
+            return super().write(vals)
+
+        state = fields.Selection([
+            ('draft', 'Nuevo'), ('open', 'En curso'), ('close', 'Terminado'), ('cancel', 'Cancelado'),
+        ], default='draft', required=True, copy=False, tracking=True, string='Estado para planilla')
+
+        _velatek_unique_contract_anchor = models.UniqueIndex(
+            "(employee_id, contract_date_start) WHERE state IN ('open', 'close') AND employee_id IS NOT NULL",
+            'Seleccione una sola versión como referencia de planilla para cada contrato.',
+        )
+
+        @api.constrains('state', 'employee_id', CONTRACT_START)
+        def _check_velatek_single_payroll_anchor(self):
+            for version in self.filtered(lambda row: row.state in ('open', 'close') and row.employee_id and row[CONTRACT_START]):
+                duplicate = self.with_context(active_test=False).search_count([
+                    ('id', '!=', version.id), ('employee_id', '=', version.employee_id.id),
+                    (CONTRACT_START, '=', version[CONTRACT_START]), ('state', 'in', ('open', 'close')),
+                ], limit=1)
+                if duplicate:
+                    raise ValidationError(_('Seleccione una sola versión como referencia de planilla para cada contrato.'))
 
     @api.model
     def default_get(self, fields_list):
@@ -60,14 +105,14 @@ class HrContract(models.Model):
                 or self.velatek_remuneration_mode != 'fixed' or frequency not in FREQUENCY_FACTORS)
 
     @api.constrains(
-        'state', 'wage', 'date_start', 'date_end', 'company_id', 'employee_id', 'contract_type_id',
+        'state', 'wage', CONTRACT_START, CONTRACT_END, 'company_id', 'employee_id', 'contract_type_id',
         'velatek_minimum_wage_sector', 'velatek_work_location_id', 'velatek_work_schedule_type',
         'velatek_rotating_shift', 'velatek_remuneration_mode', 'velatek_payment_frequency',
     )
     def _check_contract_minimum_wage(self):
-        for contract in self.filtered(lambda c: c.state == 'open' and c.date_start):
-            date = max(contract.date_start, fields.Date.context_today(contract))
-            if (contract.date_end and contract.date_end < date) or not contract._check_minimum_wage_enabled(date):
+        for contract in self.filtered(lambda c: c.state == 'open' and c[CONTRACT_START]):
+            date = max(contract[CONTRACT_START], fields.Date.context_today(contract))
+            if (contract[CONTRACT_END] and contract[CONTRACT_END] < date) or not contract._check_minimum_wage_enabled(date):
                 continue
             sector = contract._minimum_wage_sector()
             rates = self.env['hr.sv.minimum.wage']._rates_for_period(sector, date, date)
@@ -81,10 +126,10 @@ class HrContract(models.Model):
         start, end, frequency = period.date_start, period.date_end, period.payment_frequency
         fixed = line.period_wage
         period_days = (end - start).days + 1
-        end = min(end, self.date_end) if self.date_end else end
+        end = min(end, self[CONTRACT_END]) if self[CONTRACT_END] else end
         if not self._check_minimum_wage_enabled(end):
             return
-        first_paid = max(start, self.date_start) if self.date_start else start
+        first_paid = max(start, self[CONTRACT_START]) if self[CONTRACT_START] else start
         if end < first_paid:
             return
         first_checked = max(first_paid, self.company_id.velatek_minimum_wage_from)
@@ -130,6 +175,33 @@ class HrContract(models.Model):
     velatek_analytic_account_id = fields.Many2one('account.analytic.account', string='Centro de costo')
     velatek_work_location_id = fields.Many2one('hr.work.location', string='Ubicación de trabajo')
     velatek_contract_template_id = fields.Many2one('hr.contract.template', string='Plantilla de contrato', domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]")
+    velatek_document_ids = fields.One2many('hr.contract.generated.document', 'contract_id')
+    velatek_filing_notice = fields.Text(compute='_compute_velatek_filing_notice')
+
+    @api.depends('state', 'velatek_document_ids.state', 'velatek_document_ids.signed_attachment_ids',
+                 'velatek_document_ids.mtps_status', 'velatek_document_ids.mtps_due_date')
+    def _compute_velatek_filing_notice(self):
+        for contract in self:
+            contract.velatek_filing_notice = False
+            if contract.state not in ('draft', 'open'):
+                continue
+            documents = contract.velatek_document_ids.filtered(lambda doc: doc.state != 'cancelled')
+            pending = []
+            if not documents.filtered(lambda doc: doc.mtps_document_type == 'original'
+                                      and doc.state == 'signed' and doc.signed_attachment_ids):
+                pending.append(_('Falta el contrato inicial firmado en el gestor documental.'))
+            for doc in documents:
+                status = {
+                    'waiting_signature': _('firma pendiente'),
+                    'pending': _('presentación vencida') if doc.mtps_is_overdue else _('presentación pendiente'),
+                    'submitted': _('acuse pendiente'),
+                    'observed': _('observaciones pendientes de subsanar'),
+                }.get(doc.mtps_status)
+                if status:
+                    pending.append(f'{doc.name} — {status}')
+            if pending:
+                contract.velatek_filing_notice = '\n'.join(pending)
+
     velatek_generated_document_count = fields.Integer(compute='_compute_velatek_generated_document_count', string='Documentos generados')
 
     @api.onchange('employee_id')
@@ -140,7 +212,7 @@ class HrContract(models.Model):
             if self.employee_id.job_id:
                 self.job_id = self.employee_id.job_id
             if self.employee_id.velatek_company_entry_date:
-                self.date_start = self.employee_id.velatek_company_entry_date
+                self[CONTRACT_START] = self.employee_id.velatek_company_entry_date
 
             if self.employee_id.velatek_employment_type == 'professional_services':
                 self.contract_type_id = self.env.ref('rrhh_velatek_sv.contract_type_professional_services')
@@ -226,7 +298,7 @@ class HrContract(models.Model):
             if contract.state == 'open':
                 if not contract.employee_id:
                     raise ValidationError("Debe seleccionar un empleado para activar el contrato.")
-                if not contract.date_start:
+                if not contract[CONTRACT_START]:
                     raise ValidationError("Debe definir una fecha de inicio para activar el contrato.")
                 if not contract.contract_type_id:
                     raise ValidationError("Debe seleccionar un tipo de contrato para activarlo.")
@@ -248,10 +320,10 @@ class HrContract(models.Model):
                     if contract.velatek_production_rate < 0:
                         raise ValidationError("La tarifa por unidad de producción no puede ser negativa.")
 
-    @api.constrains('date_start', 'date_end')
+    @api.constrains(CONTRACT_START, CONTRACT_END)
     def _check_dates_velatek(self):
         for contract in self:
-            if contract.date_start and contract.date_end and contract.date_end < contract.date_start:
+            if contract[CONTRACT_START] and contract[CONTRACT_END] and contract[CONTRACT_END] < contract[CONTRACT_START]:
                 raise ValidationError("La fecha de finalización del contrato no puede ser anterior a la fecha de inicio.")
 
     def action_generate_contract(self):

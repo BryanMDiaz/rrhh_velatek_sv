@@ -7,6 +7,13 @@ class ResCompany(models.Model):
 
     velatek_legal_representative_id = fields.Many2one('res.partner', string='Representante Legal')
 
+    velatek_contract_use_parent_employer = fields.Boolean(
+        string='La matriz es el empleador legal',
+        help='Utiliza los datos legales de la compañía matriz en los contratos de esta sucursal.',
+    )
+    velatek_representative_capacity = fields.Char(string='Calidad en que actúa')
+    velatek_representative_authority = fields.Char(string='Referencia del poder o nombramiento')
+
     velatek_work_week_start = fields.Selection([
         ('0', 'Lunes'),
         ('1', 'Martes'),
