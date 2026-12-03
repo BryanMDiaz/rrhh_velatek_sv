@@ -22,6 +22,7 @@
                             </group>
                             <group>
                                 <field name="max_installments"/>
+                                <field name="payroll_legal_reference"/>
                                 <field name="max_capacity_percentage" widget="percentage"/>
                             </group>
                         </group>

@@ -1,0 +1,17 @@
+<odoo>
+    <record id="access_hr_contract_payroll_operation_read" model="ir.model.access">
+        <field name="name">hr.contract.payroll.operation.read</field>
+        <field name="model_id" ref="hr_contract.model_hr_contract"/>
+        <field name="group_id" ref="hr.group_hr_user"/>
+        <field name="perm_read" eval="True"/>
+    </record>
+    <record id="access_hr_contract_template_manager" model="ir.model.access">
+        <field name="name">hr.contract.template.manager</field>
+        <field name="model_id" ref="model_hr_contract_template"/>
+        <field name="group_id" ref="hr_contract.group_hr_contract_manager"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+</odoo>

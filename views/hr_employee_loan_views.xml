@@ -56,18 +56,24 @@
 
                         <button name="action_preview_contract" string="Vista Previa de Contrato" type="object" icon="fa-eye" invisible="not loan_template_id or is_salary_advance"/>
                         <button name="action_print_contract" string="Imprimir Contrato" type="object" invisible="not loan_template_id or is_salary_advance"/>
-                        <button name="action_submit" string="Enviar por Aprobar" type="object" class="oe_highlight" invisible="state != 'draft'"/>
-                        <button name="action_approve" string="Aprobar" type="object" class="oe_highlight" invisible="state != 'submitted'"/>
-                        <button name="action_activate" string="Activar Cobro" type="object" class="oe_highlight" invisible="state != 'approved' or is_salary_advance"/>
+                        <button name="action_submit" string="Enviar solicitud" type="object" class="oe_highlight" invisible="state != 'draft'"/>
+                        <button name="action_evaluate_loan" string="Evaluar" type="object" groups="hr.group_hr_manager" class="oe_highlight" invisible="state != 'submitted' or is_salary_advance or evaluated_by_id"/>
+                        <button name="action_approve" string="Aprobar" type="object" groups="hr.group_hr_manager" class="oe_highlight" invisible="state != 'submitted' or (managed_loan and not is_salary_advance and not evaluated_by_id)"/>
+                        <button name="action_activate" string="Confirmar desembolso" type="object" groups="hr.group_hr_manager" class="oe_highlight" invisible="state != 'approved' or is_salary_advance"/>
                         <button name="action_generate_calendar" string="Generar Calendario" type="object" invisible="state not in ('draft', 'submitted') or is_salary_advance"/>
-                        <button name="action_cancel" string="Cancelar" type="object" invisible="state in ('paid', 'cancelled')"/>
+                        <button name="action_cancel" string="Cancelar solicitud" type="object" groups="hr.group_hr_manager" invisible="state not in ('draft', 'submitted', 'approved')"/>
                         <!-- Extra Payment Wizard Action -->
-                        <button name="%(action_hr_loan_payment_wizard)d" string="Registrar Abono" type="action" class="oe_highlight" invisible="state != 'active' or is_salary_advance" context="{'default_loan_id': id}"/>
+                        <button name="%(action_hr_loan_payment_wizard)d" string="Registrar Abono" type="action" groups="hr.group_hr_manager" class="oe_highlight" invisible="state != 'active' or (is_salary_advance and not departure_balance_pending)" context="{'default_loan_id': id}"/>
                         <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved,active,paid" invisible="is_salary_advance"/>
                         <field name="advance_stage" widget="statusbar" statusbar_visible="draft,submitted,approved,active,paid" invisible="not is_salary_advance"/>
                     </header>
                     <sheet>
                         <field name="is_salary_advance" invisible="1"/>
+                        <field name="managed_loan" invisible="1"/>
+                        <field name="departure_balance_pending" invisible="1"/>
+                        <div class="alert alert-warning" role="alert" invisible="not departure_balance_pending">
+                            El empleado conserva un saldo pendiente tras el cierre de su contrato o su archivo.
+                        </div>
                         <div class="oe_title">
                             <h1>
                                 <field name="name" readonly="1"/>
@@ -83,6 +89,8 @@
                                 <field name="loan_type_id" readonly="state != 'draft'" options="{'no_create': True}"/>
                                 <field name="loan_template_id" readonly="state != 'draft'" options="{'no_create': True}"/>
                                 <field name="request_date" readonly="state != 'draft'"/>
+                                <field name="evaluated_by_id" invisible="is_salary_advance or state == 'draft'"/>
+                                <field name="approved_by_id" invisible="state in ('draft', 'submitted')"/>
                                 <field name="approval_date" invisible="state in ('draft', 'submitted')"/>
                                 <field name="disbursement_date" invisible="state in ('draft', 'submitted')" readonly="state not in ('draft', 'submitted', 'approved')"/>
                             </group>
@@ -113,6 +121,8 @@
                         <group name="conditions" string="DATOS DEL PRÉSTAMO" invisible="is_salary_advance">
                             <group>
                                 <field name="principal_amount" string="Monto del Préstamo" readonly="state not in ('draft', 'submitted')" help="Cantidad que la empresa entregará al empleado."/>
+                                <field name="requested_principal" invisible="not managed_loan or state == 'draft'"/>
+                                <field name="approved_principal" invisible="not managed_loan or state in ('draft', 'submitted')"/>
                                 <field name="interest_amount" readonly="state not in ('draft', 'submitted')"/>
                                 <field name="total_financed" string="Total a Pagar"/>
                             </group>
@@ -133,6 +143,9 @@
                         </group>
                         <group name="documents" string="DOCUMENTOS DE RESPALDO">
                             <group>
+                                <field name="approval_reference" invisible="is_salary_advance" readonly="state not in ('draft', 'submitted')"/>
+                                <field name="disbursement_reference" invisible="is_salary_advance or state in ('draft', 'submitted')" readonly="state != 'approved'"/>
+                                <field name="disbursement_move_id" groups="account.group_account_user" invisible="state in ('draft', 'submitted')" readonly="state != 'approved'" domain="[('company_id', '=', company_id), ('state', '=', 'posted')]"/>
                                 <field name="signed_contract_filename" invisible="1"/>
                                 <field name="signed_contract_document" filename="signed_contract_filename" widget="binary" readonly="state not in ('draft', 'submitted')"/>
                             </group>
@@ -179,6 +192,23 @@
                                     </group>
                                 </group>
                             </page>
+                            <page string="Movimientos" name="operations">
+                                <field name="operation_ids" readonly="1">
+                                    <list create="0" edit="0" delete="0">
+                                        <field name="currency_id" column_invisible="True"/>
+                                        <field name="date"/>
+                                        <field name="kind"/>
+                                        <field name="reference"/>
+                                        <field name="amount"/>
+                                        <field name="interest_amount" optional="hide"/>
+                                        <field name="payroll_id"/>
+                                        <field name="move_id" groups="account.group_account_readonly"/>
+                                        <field name="recorded_by_id" optional="show"/>
+                                        <field name="payment_method" optional="hide"/>
+                                        <field name="notes" optional="hide"/>
+                                    </list>
+                                </field>
+                            </page>
                             <page string="Notas" name="notes">
                                 <field name="notes" placeholder="Notas adicionales..."/>
                             </page>
@@ -223,6 +253,7 @@
                     <filter string="Por Aprobar" name="filter_submitted" domain="[('state', '=', 'submitted')]"/>
                     <filter string="Aprobado" name="filter_approved" domain="[('state', '=', 'approved')]"/>
                     <filter string="En Cobro" name="filter_active" domain="[('state', '=', 'active')]"/>
+                    <filter string="Saldos tras retiro" name="departure_pending" domain="[('departure_balance_pending', '=', True)]"/>
                     <filter string="Pagado" name="filter_paid" domain="[('state', '=', 'paid')]"/>
                     <group expand="0" string="Agrupar por">
                         <filter string="Empleado" name="group_employee" context="{'group_by': 'employee_id'}"/>

@@ -9,3 +9,9 @@ from . import test_remaining_corrections
 from . import test_contract_payroll_compatibility
 
 from . import test_private_employee_access
+from . import test_multi_company_scope
+from . import test_employee_history
+from . import test_contract_workflow
+from . import test_prepayroll_review
+from . import test_payroll_engine
+from . import test_legal_parameters

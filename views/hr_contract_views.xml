@@ -8,8 +8,29 @@
             <field name="inherit_id" ref="hr_contract.hr_contract_view_form"/>
             <field name="arch" type="xml">
                 <!-- Mantener la vista estándar y extenderla donde sea necesario -->
+                <xpath expr="//header/field[@name='state' and @groups='!hr_contract.group_hr_contract_manager']" position="attributes">
+                    <attribute name="invisible">1</attribute>
+                </xpath>
+                <xpath expr="//header/field[@name='state' and @groups='hr_contract.group_hr_contract_manager']" position="attributes">
+                    <attribute name="invisible">1</attribute>
+                </xpath>
                 <xpath expr="//header" position="inside">
-                    <button name="action_generate_contract" string="Generar contrato" type="object" class="oe_highlight"/>
+                    <button name="action_velatek_submit" string="Enviar a revisión" type="object" class="oe_highlight"
+                            groups="hr_contract.group_hr_contract_manager" invisible="velatek_stage != 'draft'"/>
+                    <button name="action_velatek_approve" string="Aprobar" type="object" class="oe_highlight"
+                            groups="hr_contract.group_hr_contract_manager" invisible="velatek_stage != 'review'"/>
+                    <button name="action_velatek_return_draft" string="Devolver a borrador" type="object"
+                            groups="hr_contract.group_hr_contract_manager" invisible="velatek_stage not in ('review', 'approved')"/>
+                    <button name="action_generate_contract" string="Generar contrato" type="object"
+                            invisible="velatek_stage == 'cancel'"/>
+                    <button name="action_velatek_activate" string="Activar contrato" type="object" class="oe_highlight"
+                            groups="hr_contract.group_hr_contract_manager" invisible="velatek_stage != 'signed'"/>
+                    <button name="action_velatek_finish" string="Finalizar" type="object"
+                            groups="hr_contract.group_hr_contract_manager" invisible="velatek_stage != 'open'"/>
+                    <button name="action_velatek_renew" string="Renovar" type="object"
+                            groups="hr_contract.group_hr_contract_manager" invisible="velatek_stage not in ('open', 'close') or not date_end"/>
+                    <field name="velatek_stage" widget="statusbar"
+                           statusbar_visible="draft,review,approved,signed,open,close"/>
                 </xpath>
                 <xpath expr="//div[@name='button_box']" position="inside">
                     <button name="action_open_generated_documents" type="object" class="oe_stat_button" icon="fa-file-text-o">
@@ -32,14 +53,30 @@
                         <field name="velatek_payment_frequency"/>
                         <field name="velatek_work_schedule_type"/>
                         <field name="velatek_analytic_account_id"/>
+                        <field name="velatek_analytic_distribution" widget="analytic_distribution" options="{'business_domain': 'general'}"/>
                         <field name="velatek_work_location_id" domain="[('company_id', '=', company_id)]"/>
                         <field name="velatek_minimum_wage_sector"/>
                         <field name="velatek_rotating_shift"/>
                         <field name="velatek_contract_template_id"/>
+                        <field name="velatek_previous_contract_id" readonly="1" invisible="not velatek_previous_contract_id"/>
+                        <field name="velatek_signed_document_id" readonly="1" invisible="not velatek_signed_document_id"/>
                     </group>
                 </xpath>
 
                 <xpath expr="//notebook" position="inside">
+                    <page string="Prestaciones" name="velatek_contract_benefits">
+                        <group>
+                            <field name="velatek_benefit_notes" readonly="velatek_stage in ('approved', 'signed', 'open', 'close')"/>
+                        </group>
+                        <field name="velatek_benefit_ids" groups="hr.group_hr_manager" readonly="1">
+                            <list create="0" edit="0" delete="0">
+                                <field name="kind"/>
+                                <field name="benefit_date"/>
+                                <field name="payment_date"/>
+                                <field name="payroll_id"/>
+                            </list>
+                        </field>
+                    </page>
                     <page string="Cambios de salario y jornada" name="dated_terms">
                         <group>
                             <field name="velatek_current_wage"/>
@@ -78,6 +115,7 @@
             <field name="arch" type="xml">
                 <xpath expr="//field[@name='wage']" position="after">
                     <field name="velatek_payment_frequency" optional="show"/>
+                    <field name="velatek_stage" widget="badge" optional="show"/>
                 </xpath>
             </field>
         </record>

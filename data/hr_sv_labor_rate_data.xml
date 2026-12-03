@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <data noupdate="0">
+    <data noupdate="1">
         <record id="labor_rate_overtime_day" model="hr.sv.labor.rate">
             <field name="company_id" eval="False"/>
             <field name="name">Horas extra diurnas (200%)</field>

@@ -124,6 +124,13 @@
                                                 <td style="text-align: center;">$</td>
                                                 <td style="text-align: right;" t-esc="'%.2f' % o.bonus_amount"/>
                                             </tr>
+                                            <t t-foreach="o.concept_snapshot or []" t-as="entry">
+                                                <tr t-if="entry['kind'] == 'earning'">
+                                                    <td t-esc="entry['name']"/>
+                                                    <td style="text-align: center;" t-esc="o.currency_id.symbol"/>
+                                                    <td style="text-align: right;" t-esc="'%.2f' % entry['amount']"/>
+                                                </tr>
+                                            </t>
                                             <tr><td colspan="3" style="height: 30px;"></td></tr> <!-- Spacer -->
                                             <tr>
                                                 <td style="font-weight: bold;">Total salario</td>
@@ -158,6 +165,13 @@
                                                     <t t-esc="'%.2f' % otros_ded" t-if="otros_ded"/> <t t-else="">-</t>
                                                 </td>
                                             </tr>
+                                            <t t-foreach="o.concept_snapshot or []" t-as="entry">
+                                                <tr t-if="entry['kind'] == 'deduction'">
+                                                    <td t-esc="entry['name']"/>
+                                                    <td style="text-align: center;" t-esc="o.currency_id.symbol"/>
+                                                    <td style="text-align: right;" t-esc="'%.2f' % entry['amount']"/>
+                                                </tr>
+                                            </t>
                                             <tr><td colspan="3" style="height: 30px;"></td></tr> <!-- Spacer -->
                                             <tr>
                                                 <td style="font-weight: bold;">Total deducciones</td>

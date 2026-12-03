@@ -5,7 +5,7 @@ from odoo.exceptions import ValidationError
 from odoo.tests import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install')
+@tagged('post_install', '-at_install', 'velatek_loan_operations')
 class TestSalaryAdvance(TransactionCase):
     @classmethod
     def setUpClass(cls):
@@ -32,6 +32,7 @@ class TestSalaryAdvance(TransactionCase):
             'employee_id': self.employee.id, 'contract_id': self.contract.id,
             'loan_type_id': self.loan_type.id, 'principal_amount': 0,
             'advance_prepayroll_id': self.prepayroll.id, 'first_payment_date': '2026-11-15',
+            'request_date': '2026-11-01', 'disbursement_date': '2026-11-01',
         })
 
     def _deliver(self, advance):
@@ -45,12 +46,12 @@ class TestSalaryAdvance(TransactionCase):
         advance.advance_payment_reference = 'TRANSFER-TEST-1'
         advance.action_activate()
 
-    def _payroll(self, period_wage=204.25):
+    def _payroll(self, period_wage=204.25, **extra):
         values = self.source_line._get_payroll_line_values()
         values['period_wage'] = period_wage
         return self.env['hr.payroll'].create({
             'name': 'Planilla definitiva', 'date_start': '2026-11-01', 'date_end': '2026-11-15',
-            'payment_frequency': 'biweekly', 'line_ids': [Command.create(values)],
+            'payment_frequency': 'biweekly', 'line_ids': [Command.create(values)], **extra,
         })
 
     def test_full_flow_legal_bases_unchanged_and_no_second_payment(self):
@@ -143,6 +144,18 @@ class TestSalaryAdvance(TransactionCase):
         payroll.action_compute()
         self.assertEqual(payroll.line_ids.salary_advance_amount, 0)
         self.assertAlmostEqual(payroll.line_ids.payment_amount, 183.31)
+
+    def test_closing_simulation_leaves_advance_untouched(self):
+        advance = self._advance()
+        self._deliver(advance)
+        simulation = self._payroll(is_test=True)
+        simulation.action_compute()
+        simulation.action_validate()
+        simulation.action_close()
+        self.assertEqual(advance.state, 'active')
+        self.assertEqual(advance.remaining_balance, advance.principal_amount)
+        self.assertFalse(advance.advance_settled_payroll_id)
+        self.assertEqual(advance.operation_ids.mapped('kind'), ['disbursement'])
 
     def test_same_advance_cannot_settle_in_two_payrolls(self):
         self._deliver(self._advance())

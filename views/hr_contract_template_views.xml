@@ -6,6 +6,7 @@
         <field name="arch" type="xml">
             <form string="Plantilla de Contrato">
                 <header>
+                    <button name="action_new_version" type="object" string="Nueva versión" invisible="not id"/>
                     <button name="action_preview_template" string="Vista previa" type="object" class="btn-primary"/>
                 </header>
                 <sheet>

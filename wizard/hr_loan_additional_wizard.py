@@ -2,10 +2,12 @@ from odoo import models, fields, api
 
 class HrLoanAdditionalWizard(models.TransientModel):
     _name = 'hr.loan.additional.wizard'
+    _check_company_auto = True
     _description = 'Autorización de Préstamo Adicional'
 
     loan_id = fields.Many2one('hr.employee.loan', string='Préstamo Nuevo')
-    active_loan_id = fields.Many2one('hr.employee.loan', string='Préstamo Activo Existente')
+    company_id = fields.Many2one(related='loan_id.company_id')
+    active_loan_id = fields.Many2one('hr.employee.loan', string='Préstamo Activo Existente', check_company=True)
 
     def action_confirm(self):
         self.ensure_one()

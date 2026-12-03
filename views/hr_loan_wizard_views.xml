@@ -24,6 +24,8 @@
                             <field name="amount"/>
                             <field name="payment_method"/>
                             <field name="reference"/>
+                            <field name="company_id" invisible="1"/>
+                            <field name="move_id" groups="account.group_account_user" domain="[('company_id', '=', company_id), ('state', '=', 'posted')]"/>
                         </group>
                     </group>
                     <group>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <data noupdate="0">
+    <data noupdate="1">
         <!-- Parámetro ISSS -->
         <record id="isss_parameter_default" model="hr.sv.social.security.parameter">
             <field name="company_id" eval="False"/>
@@ -50,7 +50,7 @@
             <field name="table_id" ref="isr_table_monthly"/>
             <field name="sequence">20</field>
             <field name="name">Tramo II (10%)</field>
-            <field name="from_amount">550.00</field>
+            <field name="from_amount">550.01</field>
             <field name="to_amount">895.24</field>
             <field name="excess_over">550.00</field>
             <field name="fixed_fee">17.67</field>
@@ -60,7 +60,7 @@
             <field name="table_id" ref="isr_table_monthly"/>
             <field name="sequence">30</field>
             <field name="name">Tramo III (20%)</field>
-            <field name="from_amount">895.24</field>
+            <field name="from_amount">895.25</field>
             <field name="to_amount">2038.10</field>
             <field name="excess_over">895.24</field>
             <field name="fixed_fee">60.00</field>
@@ -70,7 +70,7 @@
             <field name="table_id" ref="isr_table_monthly"/>
             <field name="sequence">40</field>
             <field name="name">Tramo IV (30%)</field>
-            <field name="from_amount">2038.10</field>
+            <field name="from_amount">2038.11</field>
             <field name="to_amount">0.0</field>
             <field name="excess_over">2038.10</field>
             <field name="fixed_fee">288.57</field>
@@ -100,7 +100,7 @@
             <field name="table_id" ref="isr_table_biweekly"/>
             <field name="sequence">20</field>
             <field name="name">Tramo II (10%)</field>
-            <field name="from_amount">275.00</field>
+            <field name="from_amount">275.01</field>
             <field name="to_amount">447.62</field>
             <field name="excess_over">275.00</field>
             <field name="fixed_fee">8.83</field>
@@ -110,7 +110,7 @@
             <field name="table_id" ref="isr_table_biweekly"/>
             <field name="sequence">30</field>
             <field name="name">Tramo III (20%)</field>
-            <field name="from_amount">447.62</field>
+            <field name="from_amount">447.63</field>
             <field name="to_amount">1019.05</field>
             <field name="excess_over">447.62</field>
             <field name="fixed_fee">30.00</field>
@@ -120,7 +120,7 @@
             <field name="table_id" ref="isr_table_biweekly"/>
             <field name="sequence">40</field>
             <field name="name">Tramo IV (30%)</field>
-            <field name="from_amount">1019.05</field>
+            <field name="from_amount">1019.06</field>
             <field name="to_amount">0.0</field>
             <field name="excess_over">1019.05</field>
             <field name="fixed_fee">144.28</field>
@@ -150,7 +150,7 @@
             <field name="table_id" ref="isr_table_weekly"/>
             <field name="sequence">20</field>
             <field name="name">Tramo II (10%)</field>
-            <field name="from_amount">137.50</field>
+            <field name="from_amount">137.51</field>
             <field name="to_amount">223.81</field>
             <field name="excess_over">137.50</field>
             <field name="fixed_fee">4.42</field>
@@ -160,8 +160,8 @@
             <field name="table_id" ref="isr_table_weekly"/>
             <field name="sequence">30</field>
             <field name="name">Tramo III (20%)</field>
-            <field name="from_amount">223.81</field>
-            <field name="to_amount">509.53</field>
+            <field name="from_amount">223.82</field>
+            <field name="to_amount">509.52</field>
             <field name="excess_over">223.81</field>
             <field name="fixed_fee">15.00</field>
             <field name="rate">20.0</field>
@@ -172,7 +172,7 @@
             <field name="name">Tramo IV (30%)</field>
             <field name="from_amount">509.53</field>
             <field name="to_amount">0.0</field>
-            <field name="excess_over">509.53</field>
+            <field name="excess_over">509.52</field>
             <field name="fixed_fee">72.14</field>
             <field name="rate">30.0</field>
         </record>
@@ -180,7 +180,8 @@
         <!-- Tabla ISR Catorcenal -->
         <record id="isr_table_fourteen_days" model="hr.sv.isr.table">
             <field name="company_id" eval="False"/>
-            <field name="name">Tabla ISR Catorcenal 2026</field>
+            <field name="name">Tabla ISR catorcenal histórica</field>
+            <field name="active" eval="False"/>
             <field name="code">isr_table_fourteen_days</field>
             <field name="payment_frequency">fourteen_days</field>
             <field name="date_from">2025-05-08</field>

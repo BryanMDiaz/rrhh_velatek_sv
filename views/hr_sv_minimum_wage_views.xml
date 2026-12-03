@@ -4,7 +4,7 @@
         <field name="name">hr.sv.minimum.wage.list</field>
         <field name="model">hr.sv.minimum.wage</field>
         <field name="arch" type="xml">
-            <list editable="bottom">
+            <list>
                 <field name="name"/>
                 <field name="sector"/>
                 <field name="date_from"/>
@@ -13,13 +13,46 @@
                 <field name="daily_amount"/>
                 <field name="hourly_amount"/>
                 <field name="legal_reference"/>
-                <field name="active"/>
+                <field name="legal_status"/>
             </list>
+        </field>
+    </record>
+    <record id="view_sv_legal_wage_form" model="ir.ui.view">
+        <field name="name">hr.sv.minimum.wage.form.legal</field>
+        <field name="model">hr.sv.minimum.wage</field>
+        <field name="arch" type="xml">
+                <form>
+                    <header>
+                        <button name="action_authorize_legal" type="object" string="Autorizar" class="oe_highlight" invisible="legal_status != 'draft'" groups="hr.group_hr_manager"/>
+                        <button name="action_new_legal_version" type="object" string="Nueva versión" invisible="legal_status == 'draft'" groups="hr.group_hr_manager"/>
+                        <field name="legal_status" widget="statusbar"/>
+                    </header>
+                    <sheet>
+                        <group>
+                            <field name="name" readonly="legal_status != 'draft'"/>
+                            <field name="sector" readonly="legal_status != 'draft'"/>
+                            <field name="date_from" readonly="legal_status != 'draft'"/>
+                            <field name="date_to" readonly="legal_status != 'draft'"/>
+                            <field name="monthly_amount" readonly="legal_status != 'draft'"/>
+                            <field name="daily_amount" readonly="legal_status != 'draft'"/>
+                            <field name="hourly_amount" readonly="legal_status != 'draft'"/>
+                            <field name="legal_reference" readonly="legal_status != 'draft'"/>
+                        </group>
+                        <group string="Autorización">
+                            <field name="legal_responsible_id" readonly="legal_status != 'draft'"/>
+                            <field name="legal_authorization" readonly="legal_status != 'draft'"/>
+                            <field name="legal_authorized_by_id"/>
+                            <field name="legal_authorized_at"/>
+                        </group>
+                    </sheet>
+                    <chatter/>
+                </form>
         </field>
     </record>
     <record id="action_hr_sv_minimum_wage" model="ir.actions.act_window">
         <field name="name">Salario mínimo de El Salvador</field>
         <field name="res_model">hr.sv.minimum.wage</field>
-        <field name="view_mode">list</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
     </record>
 </odoo>

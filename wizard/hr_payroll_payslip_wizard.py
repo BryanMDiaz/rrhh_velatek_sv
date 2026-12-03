@@ -10,14 +10,16 @@ from odoo.tools.pdf import merge_pdf
 
 class HrPayrollPayslipWizard(models.TransientModel):
     _name = 'hr.payroll.payslip.wizard'
+    _check_company_auto = True
     _description = 'Imprimir Boletas de Pago'
 
     payroll_id = fields.Many2one('hr.payroll', string='Planilla', required=True, default=lambda self: self.env.context.get('active_id'))
+    company_id = fields.Many2one(related='payroll_id.company_id')
     print_mode = fields.Selection([
         ('all', 'Todos los Empleados'),
         ('employee', 'Un Empleado Específico')
     ], string='Imprimir', default='all', required=True)
-    employee_id = fields.Many2one('hr.employee', string='Empleado')
+    employee_id = fields.Many2one('hr.employee', string='Empleado', check_company=True)
     eligible_employee_ids = fields.Many2many('hr.employee', compute='_compute_eligible_employee_ids')
     download_format = fields.Selection([
         ('pdf', 'Un solo PDF'),

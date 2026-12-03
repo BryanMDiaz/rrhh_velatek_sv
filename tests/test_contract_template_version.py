@@ -1,5 +1,5 @@
 import time
-from odoo import Command
+from odoo import Command, fields
 from odoo.exceptions import ValidationError
 from odoo.tests import TransactionCase, tagged
 from psycopg2 import IntegrityError
@@ -38,8 +38,9 @@ class TestContractTemplateVersion(TransactionCase):
         ], limit=1)
         self.assertEqual(document.template_version, 1)
 
-        template.version = 2
-        self.assertEqual(template.version, 2)
+        action = template.action_new_version()
+        self.assertEqual(template.version, 1)
+        self.assertEqual(template.browse(action['res_id']).version, 2)
         self.assertEqual(document.template_version, 1)
 
     def test_generated_pdf_is_stored_and_remains_immutable(self):
@@ -78,10 +79,8 @@ class TestContractTemplateVersion(TransactionCase):
 
         self.employee.name = 'Fátima Villatoro Actualizada'
         self.contract.wage = 900
-        template.write({
-            'version': 2,
-            'body_html': '<p>Contenido de plantilla versión 2</p>',
-        })
+        new_template = template.browse(template.action_new_version()['res_id'])
+        new_template.body_html = '<p>Contenido de plantilla versión 2</p>'
         document.invalidate_recordset(['pdf_attachment_id'])
         attachment.invalidate_recordset(['raw'])
 
@@ -112,6 +111,9 @@ class TestContractTemplateVersion(TransactionCase):
             'velatek_work_schedule_type': 'full_time',
             'velatek_remuneration_mode': 'fixed',
         })
+        self.contract._velatek_workflow_write({
+            'velatek_checkpoint': 'approved', 'velatek_approved_at': fields.Datetime.now(),
+        })
         signed_attachment = self.env['ir.attachment'].create({
             'name': 'Contrato_Firmado.pdf',
             'type': 'binary',
@@ -122,12 +124,16 @@ class TestContractTemplateVersion(TransactionCase):
             'name': 'Contrato firmado',
             'contract_id': self.contract.id,
             'state': 'generated',
+            'signature_date': fields.Date.today(),
             'signed_attachment_ids': [Command.set(signed_attachment.ids)],
         })
 
         document.action_mark_signed()
 
         self.assertEqual(document.state, 'signed')
+        self.assertEqual(self.contract.velatek_stage, 'signed')
+        self.assertEqual(self.contract.state, 'draft')
+        self.contract.action_velatek_activate()
         self.assertEqual(self.contract.state, 'open')
         employee_document = self.env['hr.employee.document'].search([
             ('employee_id', '=', self.employee.id),

@@ -5,6 +5,7 @@ from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
 
 from ..compatibility import CONTRACT_MODEL, EMPLOYEE_CONTRACTS
+from ..models.company_scope import check_allowed_company
 
 
 class HrLoanTemplatePreviewWizard(models.TransientModel):
@@ -91,14 +92,19 @@ class HrLoanTemplatePreviewWizard(models.TransientModel):
             self.preview_html = "<div class='alert alert-warning'>La plantilla no contiene texto o está vacía.</div>"
             return
 
-        if self.loan_id and self.loan_id.contract_html:
-            self.preview_html = self._prepare_editable_html(self.loan_id.contract_html)
-            return
-
-        employee = self.employee_id or (self.loan_id.employee_id if self.loan_id else False)
-        contract = self.contract_id or (self.loan_id.contract_id if self.loan_id else False)
         loan = self.loan_id
+        employee = self.employee_id or loan.employee_id
+        contract = self.contract_id or loan.contract_id
+        selections = (loan, contract, employee, self.template_id)
+        for selection in selections:
+            selection.check_access('read')
         company = loan.company_id or contract.company_id or employee.company_id or self.template_id.company_id or self.env.company
+        check_allowed_company(self, company.id)
+        if any(selection.company_id and selection.company_id != company for selection in selections):
+            raise ValidationError(_('Use el empleado, contrato, préstamo y plantilla de la misma compañía.'))
+        if loan.contract_html:
+            self.preview_html = self._prepare_editable_html(loan.contract_html)
+            return
 
         # Valores base de fallback si no hay empleado o préstamo seleccionado
         c_name = company.name or "________________"

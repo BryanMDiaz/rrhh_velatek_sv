@@ -9,10 +9,11 @@
                 <form string="Preplanilla" class="o_hr_prepayroll_form">
                     <header>
                         <button name="action_load_employees" groups="hr.group_hr_user" string="Cargar Empleados" type="object" class="oe_highlight" invisible="state not in ('draft', 'loaded')"/>
-                        <button name="action_update_data" groups="hr.group_hr_user" string="Actualizar Datos" type="object" class="btn-secondary" invisible="state not in ('draft', 'loaded')"/>
-                        <button name="action_validate" groups="rrhh_velatek_sv.group_hr_responsible" string="Validar" type="object" class="oe_highlight" invisible="state != 'loaded'"/>
+                        <button name="action_reload_sources" groups="hr.group_hr_user" string="Recalcular todo" type="object" class="btn-secondary" invisible="state not in ('draft', 'loaded')"/>
+                        <button name="action_validate" groups="rrhh_velatek_sv.group_hr_responsible" string="Validar" type="object" class="oe_highlight" invisible="state not in ('draft', 'loaded')"/>
                         <button name="action_close" groups="hr.group_hr_manager" string="Cerrar Período" type="object" class="oe_highlight" invisible="state != 'validated'"/>
-                        <button name="action_generate_payroll" groups="hr.group_hr_user" string="Generar Planilla" type="object" class="oe_highlight" invisible="state != 'closed'"/>
+                        <button name="action_generate_payroll" groups="hr.group_hr_user" string="Generar planilla" type="object" class="oe_highlight" invisible="state != 'closed' or is_test"/>
+                        <button name="action_generate_payroll" groups="hr.group_hr_user" string="Generar simulación" type="object" class="oe_highlight" invisible="state != 'closed' or not is_test"/>
                         <button name="action_draft" groups="hr.group_hr_manager" string="Volver a Borrador" type="object" invisible="state in ('draft', 'closed')"/>
                         <button name="action_cancel" groups="hr.group_hr_manager" string="Cancelar" type="object" invisible="state in ('closed', 'cancelled')"/>
                         <field name="state" widget="statusbar" statusbar_visible="draft,loaded,validated,closed"/>
@@ -41,6 +42,9 @@
                                 <field name="notes" readonly="state in ('validated', 'closed', 'cancelled')" placeholder="Notas sobre el período..."/>
                             </group>
                         </group>
+                        <div class="alert alert-warning" role="alert" invisible="not review_notice">
+                            <field name="review_notice" nolabel="1"/>
+                        </div>
                         <notebook>
                             <page string="Líneas de Preplanilla">
                                 <!-- Vista tipo lista editable ('bottom') integrada en el form -->
@@ -102,6 +106,38 @@
                                     </list>
                                 </field>
                             </page>
+                            <page name="prepayroll_review" string="Revisión">
+                                <field name="line_ids" nolabel="1" readonly="1">
+                                    <list create="0" edit="0" delete="0" decoration-warning="review_warning">
+                                        <field name="employee_id"/>
+                                        <field name="contract_id" optional="hide"/>
+                                        <field name="review_warning"/>
+                                        <field name="worked_days_snapshot"/>
+                                        <field name="worked_hours_snapshot"/>
+                                        <field name="vacation_days_snapshot" optional="hide"/>
+                                        <field name="vacation_paid_snapshot" optional="hide"/>
+                                        <field name="estimated_earnings" invisible="not estimated_available"/>
+                                        <field name="estimated_deductions" invisible="not estimated_available"/>
+                                        <field name="currency_id" column_invisible="True"/>
+                                        <field name="estimated_available" optional="hide"/>
+                                        <field name="estimated_isss" optional="hide" invisible="not estimated_available"/>
+                                        <field name="estimated_afp" optional="hide" invisible="not estimated_available"/>
+                                        <field name="estimated_isr" optional="hide" invisible="not estimated_available"/>
+                                        <field name="estimated_isss_rate" optional="hide" invisible="not estimated_available"/>
+                                        <field name="estimated_afp_rate" optional="hide" invisible="not estimated_available"/>
+                                        <field name="estimated_isr_rate" optional="hide" invisible="not estimated_available"/>
+                                        <field name="estimated_net" invisible="not estimated_available"/>
+                                        <field name="previous_comparable" column_invisible="True"/>
+                                        <field name="previous_payroll_id" optional="hide"/>
+                                        <field name="previous_employee_net" optional="hide" invisible="not previous_comparable"/>
+                                        <field name="employee_net_difference" invisible="not previous_comparable"/>
+                                        <button name="action_recalculate" type="object" string="Recalcular"
+                                                groups="hr.group_hr_user" column_invisible="parent.state not in ('draft', 'loaded')"/>
+                                        <button name="action_open_manual_incident" type="object" string="Agregar incidencia"
+                                                groups="hr.group_hr_user" column_invisible="parent.is_test or parent.state not in ('draft', 'loaded')"/>
+                                    </list>
+                                </field>
+                            </page>
                         </notebook>
                     </sheet>
                 </form>
@@ -154,7 +190,7 @@
             <field name="res_model">hr.prepayroll</field>
             <field name="view_mode">list,form</field>
             <field name="search_view_id" ref="hr_prepayroll_view_search"/>
-            <field name="context">{'search_default_group_period': 1}</field>
+            <field name="context">{'search_default_group_period': 1, 'velatek_prepare_on_save': True}</field>
             <field name="help" type="html">
                 <p class="o_view_nocontent_smiling_face">
                     Crear la primera preplanilla

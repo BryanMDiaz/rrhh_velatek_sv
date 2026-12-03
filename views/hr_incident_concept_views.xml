@@ -16,13 +16,28 @@
                                 <field name="active"/>
                                 <field name="company_id" groups="base.group_multi_company"/>
                             </group>
-                            <group string="Configuración Futura de Nómina">
+                            <group string="Tratamiento salarial e incidencia">
                                 <field name="day_count_mode"/>
                                 <field name="is_salary_component"/>
                                 <field name="is_recurring"/>
                                 <field name="affects_isss"/>
                                 <field name="affects_afp"/>
                                 <field name="affects_isr"/>
+                            </group>
+                        </group>
+                        <group string="Aplicación en nómina" groups="hr.group_hr_manager">
+                            <group>
+                                <field name="payroll_kind"/>
+                                <field name="payroll_description" invisible="not payroll_kind"/>
+                                <field name="payroll_sequence" invisible="not payroll_kind"/>
+                                <field name="payroll_method" invisible="not payroll_kind"/>
+                                <field name="payroll_value" invisible="not payroll_kind"/>
+                            </group>
+                            <group invisible="not payroll_kind">
+                                <field name="payroll_account_id"/>
+                                <field name="payroll_date_from"/>
+                                <field name="payroll_date_to"/>
+                                <field name="payroll_requires_approval"/>
                             </group>
                         </group>
                     </sheet>

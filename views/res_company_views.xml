@@ -19,6 +19,25 @@
                         <field name="velatek_minimum_wage_from"/>
                     </group>
                 </page>
+                <page string="Contabilidad de nómina" name="velatek_payroll_ledger" groups="account.group_account_manager">
+                    <group>
+                        <group>
+                            <field name="payroll_journal_id"/>
+                            <field name="payroll_expense_account_id"/>
+                            <field name="payroll_employer_account_id"/>
+                            <field name="payroll_payable_account_id"/>
+                            <field name="payroll_advance_account_id"/>
+                            <field name="payroll_loan_account_id"/>
+                            <field name="payroll_loan_interest_account_id"/>
+                        </group>
+                        <group>
+                            <field name="payroll_isss_account_id"/>
+                            <field name="payroll_afp_account_id"/>
+                            <field name="payroll_isr_account_id"/>
+                            <field name="payroll_other_account_id"/>
+                        </group>
+                    </group>
+                </page>
             </xpath>
         </field>
     </record>
@@ -27,7 +46,7 @@
         <field name="name">hr.work.location.form.minimum.wage</field>
         <field name="model">hr.work.location</field>
         <field name="inherit_id" ref="hr.hr_work_location_form_view"/>
-        <field name="arch" type="xml">
+        <field name="arch" type="xml">  
             <field name="address_id" position="after">
                 <field name="velatek_minimum_wage_sector"/>
                 <field name="sv_spu_work_center"/>

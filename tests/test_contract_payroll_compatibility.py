@@ -4,7 +4,7 @@ from odoo.exceptions import ValidationError
 from odoo.tests import TransactionCase, tagged
 from odoo.tests.common import new_test_user
 
-from ..compatibility import CONTRACT_MODEL, CONTRACT_START, CONTRACT_END, ODOO_19
+from ..compatibility import CONTRACT_MODEL, CONTRACT_START, CONTRACT_END
 
 
 @tagged('post_install', '-at_install', 'velatek_compatibility')
@@ -22,20 +22,14 @@ class TestContractPayrollCompatibility(TransactionCase):
             'velatek_payment_frequency': 'biweekly', 'velatek_work_schedule_type': 'full_time',
             'velatek_remuneration_mode': 'fixed', 'state': 'close',
         }
-        if ODOO_19:
-            version = employee.version_id
-            version.write(dict(values, date_version='2026-01-01'))
-            next_version = employee.create_version({'date_version': date(2026, 2, 5), 'wage': 500})
-            self.assertNotEqual(next_version, version)
-        else:
-            version = env[CONTRACT_MODEL].create(values)
-            env['hr.contract.terms'].create({
-                'contract_id': version.id,
-                'effective_from': date(2026, 2, 5),
-                'wage': 500,
-                'calendar_id': company.resource_calendar_id.id,
-                'reason': 'Cambio de salario para la prueba',
-            })
+        version = env[CONTRACT_MODEL].create(values)
+        env['hr.contract.terms'].create({
+            'contract_id': version.id,
+            'effective_from': date(2026, 2, 5),
+            'wage': 500,
+            'calendar_id': company.resource_calendar_id.id,
+            'reason': 'Cambio de salario para la prueba',
+        })
         self.assertEqual(version._velatek_terms_on(date(2026, 2, 4))[0], 408.80)
         self.assertEqual(version._velatek_terms_on(date(2026, 2, 5))[0], 500)
 
@@ -82,11 +76,7 @@ class TestContractPayrollCompatibility(TransactionCase):
             'velatek_payment_frequency': 'monthly', 'velatek_work_schedule_type': 'full_time',
             'velatek_remuneration_mode': 'fixed', 'state': 'open',
         }
-        if ODOO_19:
-            contract = employee.version_id
-            contract.write(dict(values, date_version='2026-03-01'))
-        else:
-            contract = env[CONTRACT_MODEL].create(values)
+        contract = env[CONTRACT_MODEL].create(values)
 
         common = {'employee_id': employee.id, 'contract_id': contract.id, 'company_id': company.id}
         env['hr.attendance'].create({
@@ -144,10 +134,7 @@ class TestContractPayrollCompatibility(TransactionCase):
             'velatek_payment_frequency': 'monthly', 'velatek_work_schedule_type': 'full_time',
             'velatek_remuneration_mode': 'fixed', 'state': 'open',
         }
-        if ODOO_19:
-            employee.version_id.write(dict(values, date_version='2025-06-01'))
-        else:
-            env[CONTRACT_MODEL].create(values)
+        env[CONTRACT_MODEL].create(values)
         prepayroll = env['hr.prepayroll'].create({
             'name': 'QA junio', 'company_id': company.id, 'date_start': '2025-06-01',
             'date_end': '2025-06-30', 'payment_frequency': 'monthly',

@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_sv_legal_isss_list" model="ir.ui.view">
+        <field name="name">hr.sv.social.security.parameter.list.legal</field>
+        <field name="model">hr.sv.social.security.parameter</field>
+        <field name="arch" type="xml">
+                <list>
+                    <field name="name"/>
+                    <field name="code"/>
+                    <field name="employee_rate"/>
+                    <field name="employer_rate"/>
+                    <field name="min_base"/>
+                    <field name="max_base"/>
+                    <field name="date_from"/>
+                    <field name="date_to"/>
+                    <field name="legal_status"/>
+                </list>
+        </field>
+    </record>
+
+    <record id="view_sv_legal_isss_form" model="ir.ui.view">
+        <field name="name">hr.sv.social.security.parameter.form.legal</field>
+        <field name="model">hr.sv.social.security.parameter</field>
+        <field name="arch" type="xml">
+                <form>
+                    <header>
+                        <button name="action_authorize_legal" type="object" string="Autorizar" class="oe_highlight" invisible="legal_status != 'draft'" groups="hr.group_hr_manager"/>
+                        <button name="action_new_legal_version" type="object" string="Nueva versión" invisible="legal_status == 'draft'" groups="hr.group_hr_manager"/>
+                        <field name="legal_status" widget="statusbar"/>
+                    </header>
+                    <sheet>
+                        <group>
+                            <field name="name" readonly="legal_status != 'draft'"/>
+                            <field name="code" readonly="legal_status != 'draft'"/>
+                            <field name="employee_rate" readonly="legal_status != 'draft'"/>
+                            <field name="employer_rate" readonly="legal_status != 'draft'"/>
+                            <field name="min_base" readonly="legal_status != 'draft'"/>
+                            <field name="max_base" readonly="legal_status != 'draft'"/>
+                            <field name="date_from" readonly="legal_status != 'draft'"/>
+                            <field name="date_to" readonly="legal_status != 'draft'"/>
+                            <field name="legal_reference" readonly="legal_status != 'draft'"/>
+                            <field name="company_id" readonly="legal_status != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="notes" readonly="legal_status != 'draft'"/>
+                        </group>
+                        <group string="Autorización">
+                            <field name="legal_responsible_id" readonly="legal_status != 'draft'"/>
+                            <field name="legal_authorization" readonly="legal_status != 'draft'"/>
+                            <field name="legal_authorized_by_id"/>
+                            <field name="legal_authorized_at"/>
+                        </group>
+                    </sheet>
+                    <chatter/>
+                </form>
+        </field>
+    </record>
+
+    <record id="action_sv_legal_isss" model="ir.actions.act_window">
+        <field name="name">ISSS</field>
+        <field name="res_model">hr.sv.social.security.parameter</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+    </record>
+
+    <record id="view_sv_legal_afp_list" model="ir.ui.view">
+        <field name="name">hr.sv.pension.parameter.list.legal</field>
+        <field name="model">hr.sv.pension.parameter</field>
+        <field name="arch" type="xml">
+                <list>
+                    <field name="name"/>
+                    <field name="code"/>
+                    <field name="afp_id"/>
+                    <field name="employee_rate"/>
+                    <field name="employer_rate"/>
+                    <field name="min_base"/>
+                    <field name="max_base"/>
+                    <field name="date_from"/>
+                    <field name="date_to"/>
+                    <field name="legal_status"/>
+                </list>
+        </field>
+    </record>
+
+    <record id="view_sv_legal_afp_form" model="ir.ui.view">
+        <field name="name">hr.sv.pension.parameter.form.legal</field>
+        <field name="model">hr.sv.pension.parameter</field>
+        <field name="arch" type="xml">
+                <form>
+                    <header>
+                        <button name="action_authorize_legal" type="object" string="Autorizar" class="oe_highlight" invisible="legal_status != 'draft'" groups="hr.group_hr_manager"/>
+                        <button name="action_new_legal_version" type="object" string="Nueva versión" invisible="legal_status == 'draft'" groups="hr.group_hr_manager"/>
+                        <field name="legal_status" widget="statusbar"/>
+                    </header>
+                    <sheet>
+                        <group>
+                            <field name="name" readonly="legal_status != 'draft'"/>
+                            <field name="code" readonly="legal_status != 'draft'"/>
+                            <field name="afp_id" readonly="legal_status != 'draft'"/>
+                            <field name="employee_rate" readonly="legal_status != 'draft'"/>
+                            <field name="employer_rate" readonly="legal_status != 'draft'"/>
+                            <field name="min_base" readonly="legal_status != 'draft'"/>
+                            <field name="max_base" readonly="legal_status != 'draft'"/>
+                            <field name="apply_max_base" readonly="legal_status != 'draft'"/>
+                            <field name="date_from" readonly="legal_status != 'draft'"/>
+                            <field name="date_to" readonly="legal_status != 'draft'"/>
+                            <field name="legal_reference" readonly="legal_status != 'draft'"/>
+                            <field name="company_id" readonly="legal_status != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="notes" readonly="legal_status != 'draft'"/>
+                        </group>
+                        <group string="Autorización">
+                            <field name="legal_responsible_id" readonly="legal_status != 'draft'"/>
+                            <field name="legal_authorization" readonly="legal_status != 'draft'"/>
+                            <field name="legal_authorized_by_id"/>
+                            <field name="legal_authorized_at"/>
+                        </group>
+                    </sheet>
+                    <chatter/>
+                </form>
+        </field>
+    </record>
+
+    <record id="action_sv_legal_afp" model="ir.actions.act_window">
+        <field name="name">AFP</field>
+        <field name="res_model">hr.sv.pension.parameter</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+    </record>
+
+    <record id="view_sv_legal_isr_list" model="ir.ui.view">
+        <field name="name">hr.sv.isr.table.list.legal</field>
+        <field name="model">hr.sv.isr.table</field>
+        <field name="arch" type="xml">
+                <list>
+                    <field name="name"/>
+                    <field name="payment_frequency"/>
+                    <field name="date_from"/>
+                    <field name="date_to"/>
+                    <field name="legal_status"/>
+                </list>
+        </field>
+    </record>
+
+    <record id="view_sv_legal_isr_form" model="ir.ui.view">
+        <field name="name">hr.sv.isr.table.form.legal</field>
+        <field name="model">hr.sv.isr.table</field>
+        <field name="arch" type="xml">
+                <form>
+                    <header>
+                        <button name="action_authorize_legal" type="object" string="Autorizar" class="oe_highlight" invisible="legal_status != 'draft'" groups="hr.group_hr_manager"/>
+                        <button name="action_new_legal_version" type="object" string="Nueva versión" invisible="legal_status == 'draft'" groups="hr.group_hr_manager"/>
+                        <field name="legal_status" widget="statusbar"/>
+                    </header>
+                    <sheet>
+                        <group>
+                            <field name="name" readonly="legal_status != 'draft'"/>
+                            <field name="payment_frequency" readonly="legal_status != 'draft'"/>
+                            <field name="date_from" readonly="legal_status != 'draft'"/>
+                            <field name="date_to" readonly="legal_status != 'draft'"/>
+                            <field name="legal_reference" readonly="legal_status != 'draft'"/>
+                            <field name="company_id" readonly="legal_status != 'draft'"/>
+                        </group>
+                        <field name="bracket_ids" readonly="legal_status != 'draft'">
+                            <list editable="bottom">
+                                <field name="sequence" widget="handle"/>
+                                <field name="name"/>
+                                <field name="from_amount"/>
+                                <field name="to_amount"/>
+                                <field name="excess_over"/>
+                                <field name="fixed_fee"/>
+                                <field name="rate"/>
+                            </list>
+                        </field>
+                        <group>
+                            <field name="notes" readonly="legal_status != 'draft'"/>
+                        </group>
+                        <group string="Autorización">
+                            <field name="legal_responsible_id" readonly="legal_status != 'draft'"/>
+                            <field name="legal_authorization" readonly="legal_status != 'draft'"/>
+                            <field name="legal_authorized_by_id"/>
+                            <field name="legal_authorized_at"/>
+                        </group>
+                    </sheet>
+                    <chatter/>
+                </form>
+        </field>
+    </record>
+
+    <record id="action_sv_legal_isr" model="ir.actions.act_window">
+        <field name="name">Tablas de retención ISR</field>
+        <field name="res_model">hr.sv.isr.table</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+    </record>
+
+    <record id="view_sv_legal_policy_list" model="ir.ui.view">
+        <field name="name">hr.sv.legal.policy.list.legal</field>
+        <field name="model">hr.sv.legal.policy</field>
+        <field name="arch" type="xml">
+                <list>
+                    <field name="name"/>
+                    <field name="category"/>
+                    <field name="code"/>
+                    <field name="value"/>
+                    <field name="unit"/>
+                    <field name="date_from"/>
+                    <field name="date_to"/>
+                    <field name="legal_status"/>
+                </list>
+        </field>
+    </record>
+
+    <record id="view_sv_legal_policy_form" model="ir.ui.view">
+        <field name="name">hr.sv.legal.policy.form.legal</field>
+        <field name="model">hr.sv.legal.policy</field>
+        <field name="arch" type="xml">
+                <form>
+                    <header>
+                        <button name="action_authorize_legal" type="object" string="Autorizar" class="oe_highlight" invisible="legal_status != 'draft'" groups="hr.group_hr_manager"/>
+                        <button name="action_new_legal_version" type="object" string="Nueva versión" invisible="legal_status == 'draft'" groups="hr.group_hr_manager"/>
+                        <field name="legal_status" widget="statusbar"/>
+                    </header>
+                    <sheet>
+                        <group>
+                            <field name="name" readonly="legal_status != 'draft'"/>
+                            <field name="code" readonly="legal_status != 'draft'"/>
+                            <field name="date_from" readonly="legal_status != 'draft'"/>
+                            <field name="date_to" readonly="legal_status != 'draft'"/>
+                            <field name="legal_reference" readonly="legal_status != 'draft'"/>
+                            <field name="company_id" readonly="legal_status != 'draft'"/>
+                            <field name="unit"/>
+                            <field name="value" invisible="unit == 'calendar'" readonly="legal_status != 'draft'"/>
+                            <field name="calendar_dates" invisible="unit != 'calendar'" readonly="legal_status != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="notes" readonly="legal_status != 'draft'"/>
+                        </group>
+                        <group string="Autorización">
+                            <field name="legal_responsible_id" readonly="legal_status != 'draft'"/>
+                            <field name="legal_authorization" readonly="legal_status != 'draft'"/>
+                            <field name="legal_authorized_by_id"/>
+                            <field name="legal_authorized_at"/>
+                        </group>
+                    </sheet>
+                    <chatter/>
+                </form>
+        </field>
+    </record>
+
+    <record id="action_sv_legal_policy_bonus" model="ir.actions.act_window">
+        <field name="name">Aguinaldo</field>
+        <field name="res_model">hr.sv.legal.policy</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="domain">[('category', '=', 'bonus')]</field>
+    </record>
+
+    <record id="action_sv_legal_policy_vacation" model="ir.actions.act_window">
+        <field name="name">Vacaciones</field>
+        <field name="res_model">hr.sv.legal.policy</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="domain">[('category', '=', 'vacation')]</field>
+    </record>
+
+    <record id="action_sv_legal_policy_night" model="ir.actions.act_window">
+        <field name="name">Condiciones de jornada nocturna</field>
+        <field name="res_model">hr.sv.legal.policy</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="domain">[('category', '=', 'night')]</field>
+    </record>
+
+    <record id="action_sv_legal_policy_dismissal" model="ir.actions.act_window">
+        <field name="name">Indemnización</field>
+        <field name="res_model">hr.sv.legal.policy</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="domain">[('category', '=', 'dismissal')]</field>
+    </record>
+
+    <record id="action_sv_legal_policy_resignation" model="ir.actions.act_window">
+        <field name="name">Renuncia voluntaria</field>
+        <field name="res_model">hr.sv.legal.policy</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="domain">[('category', '=', 'resignation')]</field>
+    </record>
+
+    <record id="action_sv_legal_policy_sick" model="ir.actions.act_window">
+        <field name="name">Incapacidades</field>
+        <field name="res_model">hr.sv.legal.policy</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="domain">[('category', '=', 'sick')]</field>
+    </record>
+
+    <record id="action_sv_legal_policy_holiday" model="ir.actions.act_window">
+        <field name="name">Calendario de asuetos</field>
+        <field name="res_model">hr.sv.legal.policy</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="domain">[('category', '=', 'holiday')]</field>
+    </record>
+
+    <record id="action_sv_legal_policy_isr" model="ir.actions.act_window">
+        <field name="name">Recálculos de ISR</field>
+        <field name="res_model">hr.sv.legal.policy</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="domain">[('category', '=', 'isr')]</field>
+    </record>
+
+    <record id="action_sv_legal_overtime" model="ir.actions.act_window">
+        <field name="name">Horas extras</field>
+        <field name="res_model">hr.sv.labor.rate</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="domain">[('concept_type', '=', 'overtime')]</field>
+    </record>
+
+    <record id="action_sv_legal_night_rate" model="ir.actions.act_window">
+        <field name="name">Recargo nocturno</field>
+        <field name="res_model">hr.sv.labor.rate</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="domain">[('code', '=', 'night_work')]</field>
+    </record>
+
+    <record id="action_sv_legal_holiday_rate" model="ir.actions.act_window">
+        <field name="name">Recargos de asueto y descanso</field>
+        <field name="res_model">hr.sv.labor.rate</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="domain">[('code', 'in', ('holiday_work', 'weekly_rest_work'))]</field>
+    </record>
+</odoo>

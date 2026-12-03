@@ -8,16 +8,29 @@
             <field name="arch" type="xml">
                 <form string="Planilla de Sueldos" class="o_hr_payroll_form">
                     <header>
-                        <button name="action_load_employees" groups="hr.group_hr_user" string="Cargar Empleados" type="object" class="oe_highlight" invisible="state not in ('draft', 'computed')"/>
-                        <button name="action_compute" groups="rrhh_velatek_sv.group_hr_responsible" string="Calcular Planilla" type="object" class="oe_highlight" invisible="state not in ('draft', 'computed')"/>
-                        <button name="action_validate" groups="rrhh_velatek_sv.group_hr_responsible" string="Validar" type="object" class="oe_highlight" invisible="state != 'computed'"/>
+                        <button name="action_load_employees" groups="hr.group_hr_user" string="Cargar Empleados" type="object" class="oe_highlight" invisible="state not in ('draft', 'computed') or review_requested"/>
+                        <button name="action_compute" groups="rrhh_velatek_sv.group_hr_responsible" string="Calcular Planilla" type="object" class="oe_highlight" invisible="state not in ('draft', 'computed') or review_requested"/>
+                        <button name="action_request_review" groups="rrhh_velatek_sv.group_hr_responsible" string="Enviar a revisión" type="object" invisible="state != 'computed' or review_requested"/>
+                        <button name="action_validate" groups="hr.group_hr_manager" string="Aprobar" type="object" class="oe_highlight" invisible="not ledger_required or not review_requested or state != 'computed'"/>
+                        <button name="action_validate" groups="rrhh_velatek_sv.group_hr_responsible" string="Validar" type="object" invisible="ledger_required or state != 'computed'"/>
                         <button name="%(action_hr_payroll_payslip_wizard)d" string="Imprimir Boletas" type="action" class="oe_highlight" invisible="state not in ('validated', 'closed')" icon="fa-print"/>
                         <button name="action_export_xlsx" string="Exportar a Excel" type="object" icon="fa-file-excel-o" invisible="not line_ids"/>
-                        <button name="action_open_payment_fiscal" groups="hr.group_hr_manager" string="Registrar pago y fecha fiscal" type="object" invisible="state != 'closed' or is_test"/>
-                        <button name="action_close" groups="hr.group_hr_manager" string="Cerrar Período" type="object" class="oe_highlight" invisible="state != 'validated'"/>
-                        <button name="action_draft" groups="hr.group_hr_manager" string="Volver a Borrador" type="object" invisible="state in ('draft', 'closed')"/>
-                        <button name="action_cancel" groups="hr.group_hr_manager" string="Cancelar" type="object" invisible="state in ('closed', 'cancelled')"/>
-                        <field name="state" widget="statusbar" statusbar_visible="draft,computed,validated,closed"/>
+                        <button name="action_post_payroll_ledger" groups="account.group_account_user" string="Contabilizar" type="object" class="oe_highlight" invisible="processing_stage != 'approved' or not ledger_required"/>
+                        <button name="action_open_payment_fiscal" groups="hr.group_hr_manager" string="Registrar pago y fecha fiscal" type="object"
+                                invisible="is_test or (processing_stage != 'posted' and state != 'closed') or (ledger_required and state == 'closed')"/>
+                        <button name="action_close" groups="hr.group_hr_manager" string="Cerrar período" type="object" class="oe_highlight"
+                                invisible="state != 'validated' or (ledger_required and processing_stage not in ('posted', 'paid'))"/>
+                        <button name="action_draft" groups="hr.group_hr_manager" string="Volver a borrador" type="object"
+                                invisible="state in ('draft', 'closed') or processing_stage in ('posted', 'paid', 'reversed')"/>
+                        <button name="action_cancel" groups="hr.group_hr_manager" string="Cancelar" type="object"
+                                invisible="state in ('closed', 'cancelled') or processing_stage in ('posted', 'paid')"/>
+                        <button name="action_reverse_payroll_ledger" groups="account.group_account_user" string="Revertir asiento" type="object"
+                                confirm="Se contabilizará un asiento de reversión y se anulará la planilla sin pagos."
+                                invisible="processing_stage != 'posted'"/>
+                        <field name="state" invisible="1"/>
+                        <field name="ledger_required" invisible="1"/>
+                        <field name="review_requested" invisible="1"/>
+                        <field name="processing_stage" widget="statusbar" statusbar_visible="draft,computed,review,approved,posted,paid,closed"/>
                     </header>
                     <sheet>
                         <field name="warning_message" invisible="1"/>
@@ -146,6 +159,10 @@
                                         <field name="payment_verified_amount"/>
                                         <field name="payment_pending_amount"/>
                                         <field name="payment_tracking"/>
+                                        <field name="ledger_accounting_date" groups="account.group_account_user" readonly="state not in ('draft', 'computed') or review_requested"
+                                               invisible="not ledger_required" placeholder="Fin del período si queda vacía"/>
+                                        <field name="ledger_move_id" groups="account.group_account_readonly"/>
+                                        <field name="ledger_reversal_id" groups="account.group_account_readonly" invisible="not ledger_reversal_id"/>
                                     </group>
                                     <group>
                                         <field name="payment_date"/>
@@ -169,6 +186,22 @@
                                     </list>
                                 </field>
                             </page>
+                            <page string="Auditoría de cálculo" name="velatek_calculation_audit" groups="hr.group_hr_user">
+                                <field name="line_ids" readonly="1">
+                                    <list create="0" edit="0" delete="0">
+                                        <field name="currency_id" column_invisible="True"/>
+                                        <field name="employee_id"/>
+                                        <field name="isss_taxable_base"/>
+                                        <field name="afp_taxable_base"/>
+                                        <field name="isr_taxable_base"/>
+                                        <field name="isss_employer_amount"/>
+                                        <field name="afp_employer_amount"/>
+                                        <field name="concept_employer_amount" optional="hide"/>
+                                        <field name="concept_audit_text" optional="show"/>
+                                        <field name="formula_audit_text" optional="hide"/>
+                                    </list>
+                                </field>
+                            </page>
                             <page string="Autorizaciones y Notas">
                                 <group>
                                     <group string="Responsabilidades y Firmas">
@@ -178,6 +211,11 @@
                                                domain="[('company_id', '=', company_id)]" options="{'no_create': True}"/>
                                         <field name="approved_employee_id" readonly="state == 'closed'"
                                                domain="[('company_id', '=', company_id)]" options="{'no_create': True}"/>
+                                    </group>
+                                    <group string="Justificación de ajustes" invisible="payroll_type not in ('extraordinary', 'complementary', 'adjustment', 'retroactive')">
+                                        <field name="adjustment_reason" readonly="review_requested or state in ('validated', 'closed', 'cancelled')"/>
+                                        <field name="adjusted_payroll_id" readonly="review_requested or state in ('validated', 'closed', 'cancelled')"
+                                               domain="[('state', '=', 'closed'), ('is_test', '=', False), ('company_id', '=', company_id), ('date_end', '&lt;', date_start)]"/>
                                     </group>
                                     <group string="Observaciones">
                                         <field name="notes" placeholder="Notas internas de la planilla..." readonly="state == 'closed'"/>
@@ -205,7 +243,8 @@
                     <field name="date_start"/>
                     <field name="date_end"/>
                     <field name="data_source"/>
-                    <field name="state" widget="badge"/>
+                    <field name="state" column_invisible="True"/>
+                    <field name="processing_stage" widget="badge"/>
                 </list>
             </field>
         </record>

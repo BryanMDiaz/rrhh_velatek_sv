@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_account_move_form_velatek_payroll" model="ir.ui.view">
+        <field name="name">account.move.form.velatek.payroll</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='ref'][1]" position="after">
+                <field name="velatek_payroll_id" groups="account.group_account_readonly"
+                       invisible="not velatek_payroll_id" options="{'no_create': True}"/>
+                <field name="velatek_payroll_move_kind" groups="account.group_account_readonly"
+                       invisible="not velatek_payroll_move_kind"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

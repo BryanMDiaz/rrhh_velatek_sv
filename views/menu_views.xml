@@ -33,6 +33,10 @@
                   action="action_hr_payroll"
                   sequence="15"/>
 
+        <menuitem id="menu_hr_payroll_concept_assignment"
+                  name="Conceptos por empleado" parent="menu_hr_monthly_operation"
+                  action="action_hr_payroll_concept_assignment" groups="hr.group_hr_user" sequence="16"/>
+
         <menuitem id="menu_hr_payroll_filing"
                   name="Declaraciones y control fiscal"
                   parent="menu_hr_monthly_operation"
@@ -94,16 +98,51 @@
                   parent="hr.menu_human_resources_configuration"
                   sequence="85"/>
 
+        <menuitem id="menu_hr_payroll_concept_catalog"
+                  name="Conceptos salariales" parent="menu_hr_configuration_payroll"
+                  action="action_hr_incident_concept" groups="hr.group_hr_manager" sequence="5"/>
+
+        <menuitem id="menu_hr_sv_legal_parameters" name="Parámetros legales de El Salvador"
+                  parent="hr.menu_human_resources_configuration" sequence="87" groups="hr.group_hr_manager"/>
+        <menuitem id="menu_hr_sv_legal_isss" name="ISSS"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_isss" sequence="10"/>
+        <menuitem id="menu_hr_sv_legal_afp" name="AFP"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_afp" sequence="20"/>
+        <menuitem id="menu_hr_sv_legal_isr" name="Tablas ISR"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_isr" sequence="30"/>
+        <menuitem id="menu_hr_sv_legal_recalc" name="Recálculos de ISR"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_policy_isr" sequence="40"/>
+        <menuitem id="menu_hr_sv_legal_bonus" name="Aguinaldo"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_policy_bonus" sequence="50"/>
+        <menuitem id="menu_hr_sv_legal_vacation" name="Vacaciones"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_policy_vacation" sequence="60"/>
+        <menuitem id="menu_hr_sv_legal_overtime" name="Horas extras"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_overtime" sequence="70"/>
+        <menuitem id="menu_hr_sv_legal_night" name="Condiciones de jornada nocturna"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_policy_night" sequence="80"/>
+        <menuitem id="menu_hr_sv_legal_night_rate" name="Recargo nocturno"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_night_rate" sequence="90"/>
+        <menuitem id="menu_hr_sv_legal_dismissal" name="Indemnización"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_policy_dismissal" sequence="100"/>
+        <menuitem id="menu_hr_sv_legal_resignation" name="Renuncia voluntaria"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_policy_resignation" sequence="110"/>
+        <menuitem id="menu_hr_sv_legal_sick" name="Incapacidades"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_policy_sick" sequence="120"/>
+        <menuitem id="menu_hr_sv_legal_holiday" name="Calendario de asuetos"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_policy_holiday" sequence="130"/>
+        <menuitem id="menu_hr_sv_legal_holiday_rate" name="Recargos de asueto y descanso"
+                  parent="menu_hr_sv_legal_parameters" action="action_sv_legal_holiday_rate" sequence="140"/>
+
         <menuitem id="menu_hr_sv_labor_rate"
                   name="Tasas y Multiplicadores Laborales"
-                  parent="menu_hr_configuration_payroll"
+                  parent="menu_hr_sv_legal_parameters"
                   action="action_hr_sv_labor_rate"
                   sequence="10"/>
 
         <!-- Préstamos -->
         <menuitem id="menu_hr_sv_minimum_wage"
                   name="Salario mínimo de El Salvador"
-                  parent="menu_hr_configuration_payroll"
+                  parent="menu_hr_sv_legal_parameters"
                   action="action_hr_sv_minimum_wage"
                   groups="hr.group_hr_manager"
                   sequence="20"/>

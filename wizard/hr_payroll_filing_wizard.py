@@ -11,17 +11,12 @@ from odoo.exceptions import ValidationError
 
 from ..models.operational_security import MANAGER, require_group
 
-from ..compatibility import ODOO_19, CONTRACT_START, CONTRACT_END
-
-
-RECALCULATION_BRACKETS = {
-    6: ((3300, 5371.44, 106.20, 0.10), (5371.44, 12228.60, 360, 0.20), (12228.60, None, 1731.42, 0.30)),
-    12: ((6600, 10742.86, 212.12, 0.10), (10742.86, 24457.14, 720, 0.20), (24457.14, None, 3462.86, 0.30)),
-}
+from ..compatibility import CONTRACT_START, CONTRACT_END
 
 
 class HrPayrollPaymentFiscalWizard(models.TransientModel):
     _name = 'hr.payroll.payment.fiscal.wizard'
+    _check_company_auto = True
     _description = 'Registro de pago y fecha fiscal de planilla'
 
     payroll_id = fields.Many2one('hr.payroll', required=True)
@@ -31,7 +26,7 @@ class HrPayrollPaymentFiscalWizard(models.TransientModel):
     register_payment = fields.Boolean(string='Registrar un movimiento de pago')
     payment_result = fields.Selection([('paid', 'Aplicado'), ('rejected', 'Rechazado')],
                                       string='Resultado', default='paid', required=True)
-    bank_line_id = fields.Many2one('account.bank.statement.line', string='Transacción bancaria')
+    bank_line_id = fields.Many2one('account.bank.statement.line', string='Transacción bancaria', check_company=True)
     rejection_reason = fields.Char(string='Motivo del rechazo')
     company_id = fields.Many2one(related='payroll_id.company_id')
     pending_amount = fields.Monetary(related='payroll_id.payment_pending_amount')
@@ -49,14 +44,18 @@ class HrPayrollPaymentFiscalWizard(models.TransientModel):
 
     def action_register(self):
         self.ensure_one()
+        self.check_access('read')
         payroll = self.payroll_id
         require_group(payroll, MANAGER)
         payroll.check_access('write')
         today = fields.Date.context_today(self)
-        if payroll.is_test or payroll.state != 'closed' or (self.fiscal_date and self.fiscal_date > today):
-            raise ValidationError(_('Registre la fecha fiscal real en una planilla oficial cerrada.'))
-        self.env.cr.execute('SELECT id FROM hr_payroll WHERE id = %s FOR UPDATE', (payroll.id,))
+        ready = payroll.ledger_move_id.sudo().state == 'posted' and payroll.state == 'validated' if payroll.ledger_required else payroll.state == 'closed'
+        if payroll.is_test or not ready or (self.fiscal_date and self.fiscal_date > today):
+            raise ValidationError(_('Registre la fecha fiscal real en una planilla oficial contabilizada o cerrada, según su flujo.'))
+        payroll._velatek_lock_payroll_operation()
         payroll.invalidate_recordset(['payment_verified_amount', 'payment_verified_by_id', 'fiscal_recognition_date'])
+        if payroll.ledger_required:
+            payroll._velatek_require_accounting()
         values = {}
         if not self.register_payment or self.payment_result == 'paid':
             if not self.fiscal_date:
@@ -93,6 +92,8 @@ class HrPayrollPaymentFiscalWizard(models.TransientModel):
                 raise ValidationError(_('El movimiento contabilizado debe coincidir en compañía, moneda, fecha e importe del egreso.'))
             if not payroll.line_ids or payroll.currency_id.compare_amounts(self.amount, payroll.payment_pending_amount) > 0:
                 raise ValidationError(_('El pago supera el saldo pendiente de la planilla.'))
+            if payroll.ledger_required:
+                payroll._velatek_apply_bank_payment(line)
 
         self.env['hr.payroll.payment.event'].sudo().create({
             'payroll_id': payroll.id, 'payment_date': self.payment_date, 'state': self.payment_result,
@@ -112,6 +113,8 @@ class HrPayrollPaymentFiscalWizard(models.TransientModel):
 
 class HrPayrollFilingWizard(models.TransientModel):
     _name = 'hr.payroll.filing.wizard'
+    _inherit = ['rrhh.velatek.company.scope']
+    _check_company_auto = True
     _description = 'Exportaciones y control fiscal de planilla'
 
     company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company)
@@ -121,14 +124,14 @@ class HrPayrollFilingWizard(models.TransientModel):
         ('f910', 'F910 anual (papel de trabajo)'),
         ('f14_csv', 'F14 — archivo de anexo de nómina'),
         ('f910_csv', 'F910 — archivo anual de nómina'),
-        ('recalc', 'Recálculo ISR junio o diciembre (control)'),
+        ('recalc', 'Recálculo ISR (control)'),
     ], required=True, default='spu', string='Salida')
     spu_branch_ids = fields.Many2many(
         'res.company', string='Sucursales del mismo patrono',
         help='Incluya únicamente las sucursales habilitadas que declaran con el mismo NIT y número patronal.',
     )
     period = fields.Date(required=True, default=fields.Date.context_today, string='Mes y año')
-    employee_id = fields.Many2one('hr.employee', string='Empleado para recálculo individual')
+    employee_id = fields.Many2one('hr.employee', string='Empleado para recálculo individual', check_company=True)
     prior_employer_base = fields.Monetary(string='Base gravada de otro patrono')
     prior_employer_withholding = fields.Monetary(string='Retención acreditada de otro patrono')
     prior_reference = fields.Char(string='Referencia de la constancia del otro patrono')
@@ -382,9 +385,10 @@ class HrPayrollFilingWizard(models.TransientModel):
         return max(0.0, line.isr_taxable_base - line.isss_employee_amount - line.afp_employee_amount)
 
     def _recalc_rows(self, start, end):
-        brackets = RECALCULATION_BRACKETS.get(end.month)
-        if not brackets or end.year < 2025:
-            raise ValidationError(_('Seleccione junio o diciembre desde el ejercicio 2025.'))
+        frequency = self.env['hr.sv.legal.policy']._isr_recalculation_frequency(end, self.company_id)
+        if not frequency:
+            raise ValidationError(_('Seleccione un mes con recálculo de ISR vigente.'))
+        table = self.env['hr.sv.isr.table'].get_active_table(end, self.company_id, frequency)
         if (self.prior_employer_base or self.prior_employer_withholding) and (
             not self.employee_id or not self.prior_reference or min(self.prior_employer_base, self.prior_employer_withholding) < 0
         ):
@@ -414,8 +418,7 @@ class HrPayrollFilingWizard(models.TransientModel):
         for employee, (base, previous, current) in totals.items():
             base = self.currency_id.round(base + self.prior_employer_base)
             previous += self.prior_employer_withholding
-            tax = next((self.currency_id.round(fee + (base - excess) * rate)
-                        for excess, maximum, fee, rate in brackets if base > excess and (not maximum or base <= maximum)), 0.0)
+            tax, _bracket = table.calculate_isr(base, currency=self.currency_id)
             previous = self.currency_id.round(previous)
             current = self.currency_id.round(current)
             due = max(0.0, self.currency_id.round(tax - previous))
@@ -462,10 +465,12 @@ class HrPayrollFilingWizard(models.TransientModel):
 
 class HrPayrollIsrReviewLine(models.TransientModel):
     _name = 'hr.payroll.isr.review.line'
+    _check_company_auto = True
     _description = 'Base y retención verificadas para el recálculo de ISR'
 
     wizard_id = fields.Many2one('hr.payroll.filing.wizard', required=True, ondelete='cascade')
-    payroll_line_id = fields.Many2one('hr.payroll.line', required=True, string='Línea de planilla')
+    company_id = fields.Many2one(related='wizard_id.company_id')
+    payroll_line_id = fields.Many2one('hr.payroll.line', required=True, string='Línea de planilla', check_company=True)
     currency_id = fields.Many2one(related='wizard_id.currency_id')
     taxable_net = fields.Monetary(string='Base gravada neta', required=True, default=0)
     withholding = fields.Monetary(string='ISR retenido aplicable', required=True, default=0)
@@ -477,17 +482,7 @@ class HrPayrollIsrReviewLine(models.TransientModel):
             if not (review.reference or '').strip() or review.withholding > review.taxable_net:
                 raise ValidationError(_('Documente la base fiscal y verifique que la retención no la exceda.'))
 
-    if ODOO_19:
-        _unique_review = models.Constraint(
-            'unique(wizard_id, payroll_line_id)',
-            'La línea ya tiene una revisión fiscal.',
-        )
-        _nonnegative_amounts = models.Constraint(
-            'check(taxable_net >= 0 and withholding >= 0)',
-            'Los importes no pueden ser negativos.',
-        )
-    else:
-        _sql_constraints = [
-            ('unique_review', 'unique(wizard_id, payroll_line_id)', 'La línea ya tiene una revisión fiscal.'),
-            ('nonnegative_amounts', 'check(taxable_net >= 0 and withholding >= 0)', 'Los importes no pueden ser negativos.'),
-        ]
+    _sql_constraints = [
+        ('unique_review', 'unique(wizard_id, payroll_line_id)', 'La línea ya tiene una revisión fiscal.'),
+        ('nonnegative_amounts', 'check(taxable_net >= 0 and withholding >= 0)', 'Los importes no pueden ser negativos.'),
+    ]

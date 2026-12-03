@@ -4,183 +4,255 @@
         <field name="name">Movimientos de pago de planilla por compañía</field>
         <field name="model_id" ref="model_hr_payroll_payment_event"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
     <record id="hr_sv_q25_batch_company_rule" model="ir.rule">
         <field name="name">Quincena 25 por compañía</field>
         <field name="model_id" ref="model_hr_sv_q25_batch"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
     <record id="hr_sv_q25_batch_line_company_rule" model="ir.rule">
         <field name="name">Quincena 25 por compañía</field>
         <field name="model_id" ref="model_hr_sv_q25_batch_line"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
     <record id="hr_sv_vacation_payment_allocation_rule_company" model="ir.rule">
         <field name="name">Aplicaciones de vacaciones por compañía</field>
         <field name="model_id" ref="model_hr_sv_vacation_payment_allocation"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
     <record id="hr_sv_benefit_rule_company" model="ir.rule">
         <field name="name">Prestaciones por compañía</field>
         <field name="model_id" ref="model_hr_sv_benefit"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
     <record id="hr_sv_vacation_cycle_rule_company" model="ir.rule">
         <field name="name">Saldos de vacaciones por compañía</field>
         <field name="model_id" ref="model_hr_sv_vacation_cycle"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
     <record id="hr_contract_terms_rule_company" model="ir.rule">
         <field name="name">Vigencias contractuales: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_contract_terms"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
     <record id="hr_payroll_rule_company" model="ir.rule">
         <field name="name">Planillas: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_payroll"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_payroll_line_rule_company" model="ir.rule">
         <field name="name">Líneas de planilla: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_payroll_line"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_prepayroll_incident_allocation_rule_company" model="ir.rule">
         <field name="name">Asignaciones de incidencias: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_prepayroll_incident_allocation"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_employee_loan_rule_company" model="ir.rule">
         <field name="name">Préstamos: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_employee_loan"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_employee_loan_installment_rule_company" model="ir.rule">
         <field name="name">Cuotas de préstamos: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_employee_loan_installment"/>
-        <field name="domain_force">[('loan_id.company_id', 'in', company_ids)]</field>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_employee_loan_type_rule_company" model="ir.rule">
         <field name="name">Tipos de préstamo: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_employee_loan_type"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_employee_loan_template_rule_company" model="ir.rule">
         <field name="name">Plantillas de préstamo: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_employee_loan_template"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_incident_reason_rule_company" model="ir.rule">
         <field name="name">Motivos de incidencia: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_incident_reason"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_incident_concept_rule_company" model="ir.rule">
         <field name="name">Conceptos de incidencia: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_incident_concept"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_sv_labor_rate_rule_company" model="ir.rule">
         <field name="name">Tasas laborales: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_sv_labor_rate"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_sv_social_security_parameter_rule_company" model="ir.rule">
         <field name="name">Parámetros ISSS: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_sv_social_security_parameter"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_sv_pension_parameter_rule_company" model="ir.rule">
         <field name="name">Parámetros AFP: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_sv_pension_parameter"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_sv_isr_table_rule_company" model="ir.rule">
         <field name="name">Tablas ISR: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_sv_isr_table"/>
         <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
     <record id="hr_sv_isr_bracket_rule_company" model="ir.rule">
         <field name="name">Tramos ISR: compañías habilitadas</field>
         <field name="model_id" ref="model_hr_sv_isr_bracket"/>
-        <field name="domain_force">['|', ('table_id.company_id', '=', False), ('table_id.company_id', 'in', company_ids)]</field>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
     </record>
 
+    <record id="hr_prepayroll_rule_company" model="ir.rule">
+        <field name="name">Preplanillas por compañía</field>
+        <field name="model_id" ref="model_hr_prepayroll"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
+    </record>
+    <record id="hr_prepayroll_line_rule_company" model="ir.rule">
+        <field name="name">Líneas de preplanilla por compañía</field>
+        <field name="model_id" ref="model_hr_prepayroll_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
+    </record>
+    <record id="hr_employee_production_rule_company" model="ir.rule">
+        <field name="name">Registros de producción por compañía</field>
+        <field name="model_id" ref="model_hr_employee_production"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
+    </record>
+    <record id="hr_employee_incident_rule_company" model="ir.rule">
+        <field name="name">Incidencias por compañía</field>
+        <field name="model_id" ref="model_hr_employee_incident"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
+    </record>
+    <record id="hr_contract_template_rule_company" model="ir.rule">
+        <field name="name">Plantillas de contrato por compañía</field>
+        <field name="model_id" ref="model_hr_contract_template"/>
+        <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
+    </record>
+    <record id="hr_employee_beneficiary_rule_company" model="ir.rule">
+        <field name="name">Beneficiarios por compañía</field>
+        <field name="model_id" ref="model_hr_employee_beneficiary"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
+    </record>
+    <record id="hr_employee_document_rule_company" model="ir.rule">
+        <field name="name">Documentos de empleados por compañía</field>
+        <field name="model_id" ref="model_hr_employee_document"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
+    </record>
+    <record id="hr_contract_generated_document_rule_company" model="ir.rule">
+        <field name="name">Documentos contractuales por compañía</field>
+        <field name="model_id" ref="model_hr_contract_generated_document"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
+    </record>
+    <record id="hr_employee_rule_company" model="ir.rule">
+        <field name="name">Expedientes privados de empleados por compañía</field>
+        <field name="model_id" ref="hr.model_hr_employee"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(5, 0, 0)]"/>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="hr_employee_velatek_movement_rule_company" model="ir.rule">
+        <field name="name">Historial de empleados por compañía</field>
+        <field name="model_id" ref="model_hr_employee_velatek_movement"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="hr_payroll_concept_assignment_company_rule" model="ir.rule">
+        <field name="name">Aplicaciones de conceptos por compañía</field>
+        <field name="model_id" ref="model_hr_payroll_concept_assignment"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="hr_payroll_concept_reservation_company_rule" model="ir.rule">
+        <field name="name">Reservas de conceptos por compañía</field>
+        <field name="model_id" ref="model_hr_payroll_concept_reservation"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="rule_hr_employee_loan_operation_company" model="ir.rule">
+        <field name="name">Movimientos de préstamos por compañía</field>
+        <field name="model_id" ref="model_hr_employee_loan_operation"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_hr_sv_legal_policy_company" model="ir.rule">
+        <field name="name">Reglas legales compartidas o de compañías habilitadas</field>
+        <field name="model_id" ref="model_hr_sv_legal_policy"/>
+        <field name="domain_force">[('company_id', 'in', company_ids + [False])]</field>
+    </record>
     <data noupdate="1">
-
-        <!-- ═══════════════════════════════════════════════════════════════
-             REGLAS MULTIEMPRESA — MÓDULO RRHH VELATEK
-             Patrón estándar Odoo: company_id in user.company_ids
-             noupdate="1" para no sobreescribir en actualizaciones
-        ═══════════════════════════════════════════════════════════════ -->
-
-        <!-- hr.prepayroll -->
-        <record id="hr_prepayroll_rule_company" model="ir.rule">
-            <field name="name">Preplanilla: solo compañía del usuario</field>
-            <field name="model_id" ref="model_hr_prepayroll"/>
-            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-        </record>
-
-        <!-- hr.prepayroll.line — hereda company via prepayroll_id, store=True -->
-        <record id="hr_prepayroll_line_rule_company" model="ir.rule">
-            <field name="name">Línea de Preplanilla: solo compañía del usuario</field>
-            <field name="model_id" ref="model_hr_prepayroll_line"/>
-            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-        </record>
-
-        <!-- hr.employee.production -->
-        <record id="hr_employee_production_rule_company" model="ir.rule">
-            <field name="name">Producción: solo compañía del usuario</field>
-            <field name="model_id" ref="model_hr_employee_production"/>
-            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-        </record>
-
-        <!-- hr.employee.incident -->
-        <record id="hr_employee_incident_rule_company" model="ir.rule">
-            <field name="name">Incidencias: solo compañía del usuario</field>
-            <field name="model_id" ref="model_hr_employee_incident"/>
-            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-        </record>
-
-        <!-- ═══════════════════════════════════════════════════════════════
-             REGLAS DE SEGURIDAD PARA INFORMACIÓN SENSIBLE DE RRHH
-             Autoservicio para Empleados (solo ven sus propios datos)
-             Acceso total para RRHH (filtrado por compañía)
-        ═══════════════════════════════════════════════════════════════ -->
-
         <!-- hr.employee.beneficiary: Empleado solo ve sus propios beneficiarios -->
         <record id="hr_employee_beneficiary_rule_employee" model="ir.rule">
             <field name="name">Beneficiarios: empleado ve solo sus propios beneficiarios</field>
@@ -252,18 +324,5 @@
             <field name="perm_create" eval="True"/>
             <field name="perm_unlink" eval="True"/>
         </record>
-
-        <!-- hr.contract.template: Plantillas de contrato multiempresa -->
-        <record id="hr_contract_template_rule_company" model="ir.rule">
-            <field name="name">Plantillas de Contrato: solo compañía del usuario</field>
-            <field name="model_id" ref="model_hr_contract_template"/>
-            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-        </record>
-
     </data>
 </odoo>

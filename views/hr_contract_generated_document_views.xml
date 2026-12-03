@@ -32,7 +32,7 @@
                             <field name="generated_by_id" readonly="1"/>
                             <field name="pdf_attachment_id" readonly="1"/>
                             <field name="signature_date" readonly="state == 'signed' and signature_date"/>
-                            <field name="signed_attachment_ids" widget="many2many_binary" invisible="state == 'cancelled'"/>
+                            <field name="signed_attachment_ids" widget="many2many_binary" invisible="state == 'cancelled'" readonly="state == 'signed'"/>
                         </group>
                     </group>
                     <notebook>

@@ -5,9 +5,9 @@ from odoo.tools.image import image_data_uri
 from markupsafe import escape
 import re
 
-from ..models.velatek_contract_utils import calcular_edad, fecha_a_letras, monto_a_letras, numero_a_letras
+from ..models.contracts.velatek_contract_utils import calcular_edad, fecha_a_letras, monto_a_letras, numero_a_letras
 
-from ..compatibility import ODOO_19, CONTRACT_MODEL, CONTRACT_START, CONTRACT_END, EMPLOYEE_SEX, EMPLOYEE_BANK_ACCOUNTS
+from ..compatibility import CONTRACT_MODEL, CONTRACT_START, CONTRACT_END, EMPLOYEE_SEX, EMPLOYEE_BANK_ACCOUNTS
 
 
 CONTRACT_BLANK = '__________________'
@@ -87,13 +87,14 @@ class HrContractGenerateConfirmWizard(models.TransientModel):
 
 class HrContractGenerateWizard(models.TransientModel):
     _name = 'hr.contract.generate.wizard'
+    _check_company_auto = True
     _description = 'Wizard para generar contrato'
 
     contract_id = fields.Many2one(CONTRACT_MODEL, string='Contrato', required=True)
-    template_id = fields.Many2one('hr.contract.template', string='Plantilla', required=True, domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]")
+    template_id = fields.Many2one('hr.contract.template', string='Plantilla', required=True, check_company=True, domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]")
     company_id = fields.Many2one('res.company', related='contract_id.company_id')
     signature_date = fields.Date(string='Fecha de Firma', default=fields.Date.context_today, required=True)
-    effective_terms_id = fields.Many2one('hr.contract.terms', string='Cambio contractual vigente desde')
+    effective_terms_id = fields.Many2one('hr.contract.terms', string='Cambio contractual vigente desde', check_company=True)
     preview_html = fields.Html(string='Vista Previa (Editable)', sanitize=False)
     generated_name = fields.Char(string='Nombre del documento')
     warning_message = fields.Text(string='Advertencias', readonly=True)
@@ -115,11 +116,9 @@ class HrContractGenerateWizard(models.TransientModel):
 
         attendances = calendar.attendance_ids.filtered(
             lambda line: not line.display_type and line.day_period != 'lunch'
-            and (ODOO_19 or (
-                (not line.resource_id or line.resource_id == employee.resource_id)
-                and (not line.date_from or (date_start and line.date_from <= date_start))
-                and (not line.date_to or (date_start and line.date_to >= date_start))
-            ))
+            and (not line.resource_id or line.resource_id == employee.resource_id)
+            and (not line.date_from or (date_start and line.date_from <= date_start))
+            and (not line.date_to or (date_start and line.date_to >= date_start))
         ).sorted(lambda line: (line.week_type or '', line.dayofweek, line.hour_from))
         days = dict(self.env['resource.calendar.attendance']._fields['dayofweek']._description_selection(self.env))
         intervals = {}
@@ -416,6 +415,9 @@ class HrContractGenerateWizard(models.TransientModel):
             'state': 'generated',
         })
 
+        if self.effective_terms_id:
+            self.effective_terms_id.document_id = doc
+
         if not doc.pdf_attachment_id:
             report_action = self.env.ref('rrhh_velatek_sv.action_report_hr_contract_generated')
             pdf_content, _content_type = (
@@ -436,6 +438,7 @@ class HrContractGenerateWizard(models.TransientModel):
                 'mimetype': 'application/pdf',
                 'res_model': doc._name,
                 'res_id': doc.id,
+                'company_id': doc.company_id.id,
             })
             doc.pdf_attachment_id = attachment
 

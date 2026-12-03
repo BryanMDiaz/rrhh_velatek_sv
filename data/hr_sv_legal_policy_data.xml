@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="legal_policy_bonus_short" model="hr.sv.legal.policy">
+        <field name="name">Aguinaldo, menos de 3 años</field>
+        <field name="code">bonus_short</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">15</field>
+        <field name="legal_reference">Código de Trabajo, arts. 196 a 202</field>
+    </record>
+    <record id="legal_policy_bonus_middle" model="hr.sv.legal.policy">
+        <field name="name">Aguinaldo, de 3 a menos de 10 años</field>
+        <field name="code">bonus_middle</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">19</field>
+        <field name="legal_reference">Código de Trabajo, arts. 196 a 202</field>
+    </record>
+    <record id="legal_policy_bonus_long" model="hr.sv.legal.policy">
+        <field name="name">Aguinaldo, a partir de 10 años</field>
+        <field name="code">bonus_long</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">21</field>
+        <field name="legal_reference">Código de Trabajo, arts. 196 a 202</field>
+    </record>
+    <record id="legal_policy_vacation_days" model="hr.sv.legal.policy">
+        <field name="name">Días por año de servicio</field>
+        <field name="code">vacation_days</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">15</field>
+        <field name="legal_reference">Código de Trabajo, arts. 177 a 183</field>
+    </record>
+    <record id="legal_policy_vacation_worked_days" model="hr.sv.legal.policy">
+        <field name="name">Días trabajados requeridos</field>
+        <field name="code">vacation_worked_days</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">200</field>
+        <field name="legal_reference">Código de Trabajo, arts. 177 a 183</field>
+    </record>
+    <record id="legal_policy_vacation_premium" model="hr.sv.legal.policy">
+        <field name="name">Prima sobre la remuneración</field>
+        <field name="code">vacation_premium</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">30</field>
+        <field name="legal_reference">Código de Trabajo, arts. 177 a 183</field>
+    </record>
+    <record id="legal_policy_night_start" model="hr.sv.legal.policy">
+        <field name="name">Inicio de jornada nocturna</field>
+        <field name="code">night_start</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">19</field>
+        <field name="legal_reference">Código de Trabajo, art. 161</field>
+    </record>
+    <record id="legal_policy_night_end" model="hr.sv.legal.policy">
+        <field name="name">Fin de jornada nocturna</field>
+        <field name="code">night_end</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">6</field>
+        <field name="legal_reference">Código de Trabajo, art. 161</field>
+    </record>
+    <record id="legal_policy_night_max_daily" model="hr.sv.legal.policy">
+        <field name="name">Límite diario de jornada nocturna</field>
+        <field name="code">night_max_daily</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">7</field>
+        <field name="legal_reference">Código de Trabajo, art. 161</field>
+    </record>
+    <record id="legal_policy_dismissal_days" model="hr.sv.legal.policy">
+        <field name="name">Despido sin causa, días por año</field>
+        <field name="code">dismissal_days</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">30</field>
+        <field name="legal_reference">Código de Trabajo, arts. 58 y 59</field>
+    </record>
+    <record id="legal_policy_dismissal_min" model="hr.sv.legal.policy">
+        <field name="name">Despido sin causa, mínimo</field>
+        <field name="code">dismissal_min</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">15</field>
+        <field name="legal_reference">Código de Trabajo, arts. 58 y 59</field>
+    </record>
+    <record id="legal_policy_dismissal_cap" model="hr.sv.legal.policy">
+        <field name="name">Despido sin causa, tope en salarios mínimos</field>
+        <field name="code">dismissal_cap</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">4</field>
+        <field name="legal_reference">Código de Trabajo, arts. 58 y 59</field>
+    </record>
+    <record id="legal_policy_resignation_years" model="hr.sv.legal.policy">
+        <field name="name">Antigüedad mínima</field>
+        <field name="code">resignation_years</field>
+        <field name="date_from">2015-01-01</field>
+        <field name="value">2</field>
+        <field name="legal_reference">Decreto Legislativo 592, arts. 5 y 8</field>
+    </record>
+    <record id="legal_policy_resignation_days" model="hr.sv.legal.policy">
+        <field name="name">Días por año completo</field>
+        <field name="code">resignation_days</field>
+        <field name="date_from">2015-01-01</field>
+        <field name="value">15</field>
+        <field name="legal_reference">Decreto Legislativo 592, arts. 5 y 8</field>
+    </record>
+    <record id="legal_policy_resignation_cap" model="hr.sv.legal.policy">
+        <field name="name">Tope en salarios mínimos</field>
+        <field name="code">resignation_cap</field>
+        <field name="date_from">2015-01-01</field>
+        <field name="value">2</field>
+        <field name="legal_reference">Decreto Legislativo 592, arts. 5 y 8</field>
+    </record>
+    <record id="legal_policy_sick_common_wait" model="hr.sv.legal.policy">
+        <field name="name">Espera ISSS, enfermedad común</field>
+        <field name="code">sick_common_wait</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">3</field>
+        <field name="legal_reference">Reglamento para la Aplicación del Régimen del Seguro Social, arts. 24 a 32</field>
+    </record>
+    <record id="legal_policy_sick_occupational_wait" model="hr.sv.legal.policy">
+        <field name="name">Espera ISSS, riesgo profesional</field>
+        <field name="code">sick_occupational_wait</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">1</field>
+        <field name="legal_reference">Reglamento para la Aplicación del Régimen del Seguro Social, arts. 24 a 32</field>
+    </record>
+    <record id="legal_policy_sick_maternity_wait" model="hr.sv.legal.policy">
+        <field name="name">Espera ISSS, maternidad</field>
+        <field name="code">sick_maternity_wait</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">0</field>
+        <field name="legal_reference">Reglamento para la Aplicación del Régimen del Seguro Social, arts. 24 a 32</field>
+    </record>
+    <record id="legal_policy_sick_common_rate" model="hr.sv.legal.policy">
+        <field name="name">Subsidio ISSS, enfermedad común</field>
+        <field name="code">sick_common_rate</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">75</field>
+        <field name="legal_reference">Reglamento para la Aplicación del Régimen del Seguro Social, arts. 24 a 32</field>
+    </record>
+    <record id="legal_policy_sick_occupational_rate" model="hr.sv.legal.policy">
+        <field name="name">Subsidio ISSS, riesgo profesional</field>
+        <field name="code">sick_occupational_rate</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">75</field>
+        <field name="legal_reference">Reglamento para la Aplicación del Régimen del Seguro Social, arts. 24 a 32</field>
+    </record>
+    <record id="legal_policy_sick_maternity_rate" model="hr.sv.legal.policy">
+        <field name="name">Subsidio ISSS, maternidad</field>
+        <field name="code">sick_maternity_rate</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">100</field>
+        <field name="legal_reference">Reglamento para la Aplicación del Régimen del Seguro Social, arts. 24 a 32</field>
+    </record>
+    <record id="legal_policy_sick_employer_rate" model="hr.sv.legal.policy">
+        <field name="name">Prestación patronal, enfermedad común y maternidad</field>
+        <field name="code">sick_employer_rate</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">75</field>
+        <field name="legal_reference">Código de Trabajo, arts. 307 y 309</field>
+    </record>
+    <record id="legal_policy_holiday_fixed" model="hr.sv.legal.policy">
+        <field name="name">Asuetos nacionales de fecha fija</field>
+        <field name="code">holiday_fixed</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="calendar_dates">01-01, 05-01, 08-06, 09-15, 11-02, 12-25</field>
+        <field name="legal_reference">Código de Trabajo, art. 190 y reformas</field>
+    </record>
+    <record id="legal_policy_holiday_easter" model="hr.sv.legal.policy">
+        <field name="name">Días previos a Pascua</field>
+        <field name="code">holiday_easter</field>
+        <field name="date_from">2000-01-01</field>
+        <field name="value">3</field>
+        <field name="legal_reference">Código de Trabajo, art. 190 y reformas</field>
+    </record>
+    <record id="legal_policy_isr_recalc_first" model="hr.sv.legal.policy">
+        <field name="name">Primer mes de recálculo</field>
+        <field name="code">isr_recalc_first</field>
+        <field name="date_from">2025-05-01</field>
+        <field name="value">6</field>
+        <field name="legal_reference">Decreto Ejecutivo 10 de 2025, art. 1</field>
+    </record>
+    <record id="legal_policy_isr_recalc_second" model="hr.sv.legal.policy">
+        <field name="name">Segundo mes de recálculo</field>
+        <field name="code">isr_recalc_second</field>
+        <field name="date_from">2025-05-01</field>
+        <field name="value">12</field>
+        <field name="legal_reference">Decreto Ejecutivo 10 de 2025, art. 1</field>
+    </record>
+    <record id="legal_isr_recalc_first" model="hr.sv.isr.table">
+        <field name="name">Primer recálculo de retención ISR</field>
+        <field name="payment_frequency">recalc_first</field>
+        <field name="company_id" eval="False"/>
+        <field name="date_from">2025-05-08</field>
+        <field name="legal_reference">Decreto Ejecutivo 10 de 2025, art. 1, literal f)</field>
+    </record>
+    <record id="legal_isr_recalc_first_band_1" model="hr.sv.isr.bracket">
+        <field name="table_id" ref="legal_isr_recalc_first"/>
+        <field name="sequence">10</field>
+        <field name="from_amount">0</field>
+        <field name="to_amount">3300</field>
+        <field name="excess_over">0</field>
+        <field name="fixed_fee">0</field>
+        <field name="rate">0</field>
+    </record>
+    <record id="legal_isr_recalc_first_band_2" model="hr.sv.isr.bracket">
+        <field name="table_id" ref="legal_isr_recalc_first"/>
+        <field name="sequence">20</field>
+        <field name="from_amount">3300.01</field>
+        <field name="to_amount">5371.44</field>
+        <field name="excess_over">3300</field>
+        <field name="fixed_fee">106.2</field>
+        <field name="rate">10</field>
+    </record>
+    <record id="legal_isr_recalc_first_band_3" model="hr.sv.isr.bracket">
+        <field name="table_id" ref="legal_isr_recalc_first"/>
+        <field name="sequence">30</field>
+        <field name="from_amount">5371.45</field>
+        <field name="to_amount">12228.6</field>
+        <field name="excess_over">5371.44</field>
+        <field name="fixed_fee">360</field>
+        <field name="rate">20</field>
+    </record>
+    <record id="legal_isr_recalc_first_band_4" model="hr.sv.isr.bracket">
+        <field name="table_id" ref="legal_isr_recalc_first"/>
+        <field name="sequence">40</field>
+        <field name="from_amount">12228.61</field>
+        <field name="to_amount">0</field>
+        <field name="excess_over">12228.6</field>
+        <field name="fixed_fee">1731.42</field>
+        <field name="rate">30</field>
+    </record>
+    <record id="legal_isr_recalc_second" model="hr.sv.isr.table">
+        <field name="name">Segundo recálculo de retención ISR</field>
+        <field name="payment_frequency">recalc_second</field>
+        <field name="company_id" eval="False"/>
+        <field name="date_from">2025-05-08</field>
+        <field name="legal_reference">Decreto Ejecutivo 10 de 2025, art. 1, literal f)</field>
+    </record>
+    <record id="legal_isr_recalc_second_band_1" model="hr.sv.isr.bracket">
+        <field name="table_id" ref="legal_isr_recalc_second"/>
+        <field name="sequence">10</field>
+        <field name="from_amount">0</field>
+        <field name="to_amount">6600</field>
+        <field name="excess_over">0</field>
+        <field name="fixed_fee">0</field>
+        <field name="rate">0</field>
+    </record>
+    <record id="legal_isr_recalc_second_band_2" model="hr.sv.isr.bracket">
+        <field name="table_id" ref="legal_isr_recalc_second"/>
+        <field name="sequence">20</field>
+        <field name="from_amount">6600.01</field>
+        <field name="to_amount">10742.86</field>
+        <field name="excess_over">6600</field>
+        <field name="fixed_fee">212.12</field>
+        <field name="rate">10</field>
+    </record>
+    <record id="legal_isr_recalc_second_band_3" model="hr.sv.isr.bracket">
+        <field name="table_id" ref="legal_isr_recalc_second"/>
+        <field name="sequence">30</field>
+        <field name="from_amount">10742.87</field>
+        <field name="to_amount">24457.14</field>
+        <field name="excess_over">10742.86</field>
+        <field name="fixed_fee">720</field>
+        <field name="rate">20</field>
+    </record>
+    <record id="legal_isr_recalc_second_band_4" model="hr.sv.isr.bracket">
+        <field name="table_id" ref="legal_isr_recalc_second"/>
+        <field name="sequence">40</field>
+        <field name="from_amount">24457.15</field>
+        <field name="to_amount">0</field>
+        <field name="excess_over">24457.14</field>
+        <field name="fixed_fee">3462.86</field>
+        <field name="rate">30</field>
+    </record>
+</odoo>
